@@ -2,7 +2,7 @@
 
 # Fenix 7 / 7X Pictures – galerie photo pour montres Garmin
 
-> **Statut :** Ce projet est terminé et n'est plus développé activement. La version actuelle fonctionne et reste disponible. Les questions dans les Discussions sont les bienvenues, mais aucune réponse ni correction ne peut être promise.
+> **Statut (4 décembre 2026, version 1.5.0) :** Ce projet est terminé et n'est plus développé activement. La version actuelle fonctionne et reste disponible. Les questions dans les Discussions sont les bienvenues, mais aucune réponse ni correction ne peut être promise.
 
 Regarde tes propres photos **hors ligne** sur une Garmin Fenix 7 / 7X, avec un zoom jusqu'à 4× et un déplacement
 avec les boutons ou l'écran tactile. Pas besoin de smartphone, de Wi-Fi ni de compte sur la montre.
