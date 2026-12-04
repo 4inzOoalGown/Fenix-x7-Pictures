@@ -29,9 +29,19 @@ jobs:
 
       - name: Version
         id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") } else { $v = "0.0.0-dev." + "${{ github.sha }}".Substring(0, 7) }
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") } else { $v = (Get-Content packaging\VERSION -Raw).Trim() }
+          $release = "false"
+          if ("${{ github.ref_type }}" -eq "tag" -or "${{ github.ref_name }}" -eq "main") {
+            gh release view "v$v" --repo "${{ github.repository }}" *> $null
+            if ($LASTEXITCODE -ne 0) { $release = "true" }
+          }
+          $global:LASTEXITCODE = 0
           "version=$v" >> $env:GITHUB_OUTPUT
+          "release=$release" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v, neues Release: $release"
 
       - name: Programm bauen (PyInstaller)
         run: |
@@ -125,10 +135,11 @@ jobs:
           path: output/*
 
       - name: Release veroeffentlichen
-        if: github.ref_type == 'tag'
+        if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" output\Foto-Uploader-Setup.exe output\Foto-Uploader-portable.zip `
+          gh release create "v${{ steps.ver.outputs.version }}" output\Foto-Uploader-Setup.exe output\Foto-Uploader-portable.zip `
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" `
             --title "Foto-Uploader ${{ steps.ver.outputs.version }}" `
             --notes-file packaging\release_notes.md
