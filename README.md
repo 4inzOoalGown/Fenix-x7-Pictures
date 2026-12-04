@@ -46,6 +46,7 @@ Only copy the Garmin SDK for your own use – do not share a stick or folder con
   - If the watch is not connected yet, the program waits until it is detected.
   - If pictures and settings have not changed, nothing is rebuilt and the app is copied right away.
   - The previous version is saved automatically in `backup\`.
+- **Watch face “Photo Face”:** your picture as a watch face with time, date, battery, steps, heart rate or your own text – each can be switched on and off and sorted on the PC. Color, grayscale or high-contrast black & white, fixed picture or slideshow with a chosen interval.
 - **App on the watch:**
   - Browse pictures with UP/DOWN or by swiping.
   - Zoom 1× to 4×: the zoom levels are calculated from the original photos and are therefore sharp.

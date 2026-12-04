@@ -46,6 +46,7 @@ Ne copie le Garmin SDK que pour ton propre usage – ne partage pas une clé ou 
   - Si la montre n'est pas encore branchée, le programme attend qu'elle soit détectée.
   - Si les photos et les réglages n'ont pas changé, l'app n'est pas recréée et elle est copiée directement.
   - La version précédente est sauvegardée automatiquement dans `backup\`.
+- **Cadran « Photo Face » :** ta photo comme cadran avec heure, date, batterie, pas, fréquence cardiaque ou texte perso – tout s'active, se désactive et se trie sur le PC. En couleur, niveaux de gris ou noir et blanc contrasté, image fixe ou diaporama avec intervalle au choix.
 - **App sur la montre :**
   - Parcourir les photos avec UP/DOWN ou en balayant.
   - Zoom de 1× à 4× : les niveaux sont calculés à partir des photos originales et restent donc nets.

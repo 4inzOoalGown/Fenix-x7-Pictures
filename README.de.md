@@ -46,6 +46,7 @@ Das Garmin SDK nur für dich selbst kopieren – einen Stick oder Ordner mit dem
   - Ist die Uhr noch nicht angesteckt, wartet das Programm, bis sie erkannt wird.
   - Haben sich Bilder und Einstellungen nicht geändert, wird nicht neu gebaut, sondern sofort kopiert.
   - Die vorherige Version wird automatisch in `backup\` gesichert.
+- **Zifferblatt „Photo Face“:** dein Bild als Zifferblatt mit Uhrzeit, Datum, Akku, Schritten, Puls oder eigenem Text – alles am PC an- und abschaltbar und sortierbar. In Farbe, Graustufen oder kontrastreichem Schwarz-Weiß, als festes Bild oder Diashow mit einstellbarem Wechsel.
 - **App auf der Uhr:**
   - Bilder durchblättern mit UP/DOWN oder Wischen.
   - Zoom 1× bis 4×: Die Zoomstufen werden aus den Originalfotos berechnet und sind deshalb scharf.

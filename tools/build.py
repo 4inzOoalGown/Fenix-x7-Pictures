@@ -47,6 +47,17 @@ SETTINGS_FILE = PROJECT / "einstellungen.ini"
 
 MANIFEST = PROJECT / "manifest.xml"
 
+FACE_DIR = PROJECT / "face"
+FACE_RES_DIR = FACE_DIR / "resources" / "photos"
+FACE_DATA_MC = FACE_DIR / "source" / "FaceData.mc"
+FACE_JUNGLE = FACE_DIR / "monkey.jungle"
+FACE_MANIFEST = FACE_DIR / "manifest.xml"
+FACE_ICON = FACE_DIR / "resources" / "drawables" / "launcher_icon.png"
+FACE_PRG = PROJECT / "bin" / "PhotoFace.prg"
+FACE_SEL_FILE = PHOTOS_DIR / ".zifferblatt.json"
+FACE_FIELDS = {"zeit": 1, "datum": 2, "akku": 3, "schritte": 4, "puls": 5, "text": 6}
+FACE_MAX = 10
+
 DEVICES = {
     "fenix7x": {"name": "Fenix 7X", "screen": (280, 280), "match": r"f.nix\s*7\s*x"},
     "fenix7": {"name": "Fenix 7", "screen": (260, 260), "match": r"f.nix\s*7"},
@@ -114,6 +125,13 @@ DEFAULTS = {
     "sdk_pfad": "",
     "developer_key_pfad": "",
     "sprache": "",
+    "zifferblatt": "nein",
+    "zb_farbe": "farbe",
+    "zb_modus": "fest",
+    "zb_intervall": "15",
+    "zb_felder": "zeit, datum, akku",
+    "zb_text": "",
+    "zb_position": "mitte",
 }
 
 
@@ -142,7 +160,7 @@ def _number(value, key, lo, hi, cast=float):
 def load_settings():
     raw = dict(DEFAULTS)
     if SETTINGS_FILE.exists():
-        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"))
+        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), interpolation=None)
         try:
             cp.read(str(SETTINGS_FILE), encoding="utf-8-sig")
         except (configparser.Error, UnicodeDecodeError) as e:
@@ -182,7 +200,27 @@ def load_settings():
                              "(example: zoom_stufen = 1.5, 2, 3, 4).", "settings")
         if len(levels) > 6:
             raise BuildError("At most 6 zoom levels are possible (setting 'zoom_stufen').", "settings")
+    face_mode = raw["zb_farbe"].strip().lower()
+    if face_mode not in ("farbe", "grau", "sw"):
+        raise BuildError("Setting 'zb_farbe' must be 'farbe', 'grau' or 'sw' (found: '{}')."
+                         .format(raw["zb_farbe"]), "settings")
+    face_pos = raw["zb_position"].strip().lower()
+    if face_pos not in ("oben", "mitte", "unten"):
+        raise BuildError("Setting 'zb_position' must be 'oben', 'mitte' or 'unten' (found: '{}')."
+                         .format(raw["zb_position"]), "settings")
+    face_fields = [f.strip().lower() for f in re.split(r"[,;\s]+", raw["zb_felder"]) if f.strip()]
+    for f in face_fields:
+        if f not in FACE_FIELDS:
+            raise BuildError("Unknown field '{}' in 'zb_felder' (allowed: {}).".format(
+                f, ", ".join(FACE_FIELDS)), "settings")
     return {
+        "zifferblatt": _bool(raw["zifferblatt"], "zifferblatt"),
+        "zb_farbe": face_mode,
+        "zb_diashow": raw["zb_modus"].strip().lower() == "diashow",
+        "zb_intervall": int(_number(raw["zb_intervall"], "zb_intervall", 1, 1440, int)),
+        "zb_felder": list(dict.fromkeys(face_fields)),
+        "zb_text": raw["zb_text"].strip().strip('"')[:30],
+        "zb_position": face_pos,
         "geraet": device,
         "zoom_stufen": levels,
         "anpassung": mode,
@@ -1012,15 +1050,15 @@ ERROR_HINTS = [
 ]
 
 
-def compile_app(monkeyc, key):
+def compile_app(monkeyc, key, jungle=JUNGLE, out=PRG_FILE):
     BIN_DIR.mkdir(exist_ok=True)
-    if PRG_FILE.exists():
-        PRG_FILE.unlink()
-    cmd = [str(monkeyc), "-d", DEVICE_ID, "-f", str(JUNGLE), "-o", str(PRG_FILE),
+    if out.exists():
+        out.unlink()
+    cmd = [str(monkeyc), "-d", DEVICE_ID, "-f", str(jungle), "-o", str(out),
            "-y", str(key), "-r", "-w"]
     info("Compiler: {}".format(monkeyc))
     try:
-        result = subprocess.run(cmd, cwd=str(PROJECT), stdout=subprocess.PIPE,
+        result = subprocess.run(cmd, cwd=str(jungle.parent), stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, universal_newlines=True,
                                 encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -1031,7 +1069,7 @@ def compile_app(monkeyc, key):
     lines = [l for l in output.splitlines() if l.strip()]
     for l in lines[-40:]:
         say("    | " + l)
-    if result.returncode != 0 or not PRG_FILE.is_file() or PRG_FILE.stat().st_size == 0:
+    if result.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
         hints, keys = [], []
         err_lines = [l for l in lines if re.search(r"error|fehler|exception", l, re.I)]
         low = "\n".join(err_lines or lines).lower()
@@ -1052,9 +1090,9 @@ def kb(n):
     return "{:,.0f} KB".format(n / 1024.0).replace(",", "'")
 
 
-def update_manifest(device_id):
+def update_manifest(device_id, manifest=MANIFEST):
     try:
-        text = MANIFEST.read_text(encoding="utf-8")
+        text = manifest.read_text(encoding="utf-8")
     except OSError:
         raise BuildError("manifest.xml is missing or not readable. Please reinstall the program.", "damaged")
     new, n = re.subn(r'<iq:product id="[^"]*"\s*/>', '<iq:product id="{}"/>'.format(device_id), text)
@@ -1062,7 +1100,99 @@ def update_manifest(device_id):
         raise BuildError("manifest.xml was changed and does not contain exactly one device.\n"
                          "Please restore the original manifest.xml.", "damaged")
     if new != text:
-        MANIFEST.write_text(new, encoding="utf-8")
+        manifest.write_text(new, encoding="utf-8")
+
+
+# Watch face
+def face_palette(mode, palette):
+    if mode == "grau":
+        return [0x000000, 0x555555, 0xAAAAAA, 0xFFFFFF]
+    if mode == "sw":
+        return [0x000000, 0xFFFFFF]
+    return palette
+
+
+def face_picture(PIL, rgb, size, settings, palette):
+    ImageOps = PIL[1]
+    w, h = rgb.size
+    s = min(w, h)
+    square = rgb.crop(((w - s) // 2, (h - s) // 2, (w - s) // 2 + s, (h - s) // 2 + s))
+    mode = settings["zb_farbe"]
+    st = dict(settings)
+    if mode != "farbe":
+        square = ImageOps.autocontrast(square.convert("L"), cutoff=1).convert("RGB")
+        st.update(farbsaettigung=1.0, dithering=True,
+                  kontrast=settings["kontrast"] * (1.3 if mode == "sw" else 1.05))
+    return Pipeline(PIL, st, face_palette(mode, palette)).render(square, (size, size))
+
+
+def face_files(files):
+    try:
+        keys = json.loads(FACE_SEL_FILE.read_text(encoding="utf-8")) if FACE_SEL_FILE.is_file() else []
+    except (OSError, ValueError):
+        keys = []
+    keys = set(k for k in keys if isinstance(k, str))
+    chosen = [f for f in files if crop_key(f) in keys]
+    return (chosen or files[:1])[:FACE_MAX]
+
+
+def build_face(PIL, files, settings, screen, palette):
+    Image, ImageOps = PIL[0], PIL[1]
+    size = screen[0]
+    FACE_RES_DIR.mkdir(parents=True, exist_ok=True)
+    for old in FACE_RES_DIR.iterdir():
+        if old.is_file() and (re.fullmatch(r"face\d+\.png", old.name) or old.name == "photos.xml"):
+            old.unlink()
+    ids = []
+    for path in face_files(files):
+        im, err = load_image(Image, ImageOps, path)
+        if err:
+            warn("'{}' is skipped for the watch face: {}".format(path.name, err))
+            continue
+        pic = face_picture(PIL, to_rgb(Image, im), size, settings, palette)
+        num = len(ids) + 1
+        pic.save(str(FACE_RES_DIR / "face{:02d}.png".format(num)), "PNG", optimize=True)
+        ids.append("Face{:02d}".format(num))
+        info("Watch face picture {}: {}".format(num, path.name))
+    if not ids:
+        raise BuildError("No picture could be used for the watch face.", "all_broken")
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<!-- Generated by tools/build.py -->", "<drawables>"]
+    lines += ['    <bitmap id="{0}" filename="{1}.png" dithering="none" />'.format(i, i.lower()) for i in ids]
+    lines.append("</drawables>")
+    (FACE_RES_DIR / "photos.xml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    lang = settings["sprache"]
+    fields = ", ".join(str(FACE_FIELDS[f]) for f in settings["zb_felder"])
+    src = """// Generated by tools/build.py
+
+import Toybox.Lang;
+
+module FaceData {{
+
+    const SIZE = {size};
+    const INTERVAL = {interval};
+    const POSITION = {pos};
+    const TEXT = {text};
+    const TXT_STEPS = {steps};
+    const TXT_BPM = {bpm};
+
+    function getIds() {{
+        return [{ids}];
+    }}
+
+    function getFields() {{
+        return [{fields}];
+    }}
+}}
+""".format(size=size, interval=settings["zb_intervall"] * 60 if settings["zb_diashow"] else 0,
+           pos={"oben": 0, "mitte": 1, "unten": 2}[settings["zb_position"]],
+           text=mc_string(settings["zb_text"]), steps=mc_string(i18n.tr("w_steps", lang)),
+           bpm=mc_string(i18n.tr("w_bpm", lang)), ids=", ".join("Rez.Drawables." + i for i in ids),
+           fields=fields)
+    FACE_DATA_MC.write_text(src, encoding="utf-8")
+    if ICON_FILE.is_file():
+        shutil.copyfile(str(ICON_FILE), str(FACE_ICON))
+    update_manifest(DEVICE_ID, FACE_MANIFEST)
+    return len(ids)
 
 
 def too_big_message(est, settings):
@@ -1073,6 +1203,13 @@ def too_big_message(est, settings):
             "  - use 'anpassung = kreis' (smaller base pictures)\n"
             "  - raise 'max_app_kb' (at your own risk)\n"
             "  - turn zoom off: zoom = nein".format(kb(est), settings["max_app_kb"]))
+
+
+def settings_face_enabled():
+    try:
+        return load_settings()["zifferblatt"]
+    except BuildError:
+        return False
 
 
 def run_simulator(settings):
@@ -1124,7 +1261,7 @@ def main(argv=None):
         DEVICE_ID = settings["geraet"]
         DEVICE_NAME = DEVICES[DEVICE_ID]["name"]
         return run_simulator(settings)
-    total = 6 if args.nur_bilder else 8
+    total = (6 if args.nur_bilder else 8) + (1 if settings_face_enabled() else 0)
 
     headline("Photo Gallery - building the app")
 
@@ -1256,7 +1393,10 @@ def main(argv=None):
              (", vorschau\\00_zoom_uebersicht.png" if zoom_on else ""))
 
         if args.nur_bilder:
-            step(6, total, "Done (pictures only, not compiled)")
+            if settings["zifferblatt"]:
+                step(6, total, "Watch face pictures")
+                build_face(PIL, files, settings, screen, palette)
+            step(total, total, "Done (pictures only, not compiled)")
             return 0
 
         step(6, total, "Checking developer key")
@@ -1287,6 +1427,14 @@ def main(argv=None):
                          factor * min(0.9, math.sqrt(settings["max_app_kb"] * 1024.0 / size) * 0.95))
         warn("App too large - scaling the pictures down and compiling again.")
         factor = new_factor
+
+    if settings["zifferblatt"]:
+        step(total, total, "Building the watch face")
+        n_face = build_face(PIL, files, settings, screen, palette)
+        compile_app(monkeyc, key, FACE_JUNGLE, FACE_PRG)
+        info("PhotoFace.prg: {} ({} picture(s))".format(kb(FACE_PRG.stat().st_size), n_face))
+    elif FACE_PRG.is_file():
+        FACE_PRG.unlink()
 
     headline("DONE - the app was built successfully")
     info("File:    {}".format(PRG_FILE))

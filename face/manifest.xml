@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Photo Face - do not change the app id, otherwise the watch installs it as a second watch face -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application
+        id="81fdff167e6147feb95f9943bc4d28cb"
+        type="watchface"
+        name="@Strings.AppName"
+        entry="PhotoFaceApp"
+        launcherIcon="@Drawables.LauncherIcon"
+        minApiLevel="3.3.0">
+        <iq:products>
+            <iq:product id="fenix7x"/>
+        </iq:products>
+        <iq:permissions/>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+            <iq:language>deu</iq:language>
+            <iq:language>spa</iq:language>
+            <iq:language>fre</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

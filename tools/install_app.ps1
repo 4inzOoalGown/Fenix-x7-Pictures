@@ -10,7 +10,8 @@ $ErrorActionPreference = 'Stop'
 if ($Yes -or $Detect) {
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 }
-$AppFileName = 'PhotoGallery.prg'
+$AppFileName = if ($PrgPath) { Split-Path -Leaf $PrgPath } else { 'PhotoGallery.prg' }
+$AppBaseName = [System.IO.Path]::GetFileNameWithoutExtension($AppFileName)
 
 function Write-Info([string]$Text)  { Write-Host "  $Text" }
 function Write-Ok([string]$Text)    { Write-Host "  $Text" -ForegroundColor Green }
@@ -181,7 +182,7 @@ else {
 
     function Get-AppItem {
         foreach ($it in $apps.Items()) {
-            if (($it.Name -ieq $AppFileName) -or ($it.Name -ieq 'PhotoGallery')) { return $it }
+            if (($it.Name -ieq $AppFileName) -or ($it.Name -ieq $AppBaseName)) { return $it }
         }
         return $null
     }
@@ -200,7 +201,7 @@ else {
         try {
             $backupDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'backup'
             New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
-            foreach ($f in @('PhotoGallery.prg', 'PhotoGallery')) {
+            foreach ($f in @($AppFileName, $AppBaseName)) {
                 $old = Join-Path $backupDir $f
                 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
             }
@@ -213,7 +214,7 @@ else {
             }
         } catch { }
         if ($moved) {
-            Write-Info 'Old version removed (backup: backup\PhotoGallery.prg).'
+            Write-Info "Old version removed (backup: backup\$AppFileName)."
             $existing = $null
         } else {
             Write-Warn 'The old version could not be moved.'

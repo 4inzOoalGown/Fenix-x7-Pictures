@@ -168,6 +168,18 @@
   .ar .acts { display: flex; gap: 6px; padding: 0 10px 10px; background: var(--card); }
   .ar .acts button { flex: 1; padding: 5px 6px; font-size: 12.5px; }
   .ar { cursor: default; }
+  .ph .fc { position: absolute; top: 6px; right: 40px; width: 28px; height: 28px; padding: 0; border-radius: 50%; z-index: 2;
+            background: rgba(0,0,0,.7); color: #fff; border: none; font-size: 14px; line-height: 1; }
+  .ph .fc.on { background: var(--accent); color: var(--accent-ink); }
+  .face-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 12px; }
+  @media (max-width: 820px) { .face-grid { grid-template-columns: 1fr; } }
+  #faceWatch { width: 210px; margin: 10px auto 6px; }
+  .fields { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+  .fields li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 14px; }
+  .fields li.off { color: var(--muted); }
+  .fields li .sp { flex: 1; }
+  .fields li button { padding: 1px 8px; font-size: 12px; }
+  input[type=text] { width: 100%; font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .ed-side { display: grid; gap: 14px; align-content: start; }
   .ed-side .watch { width: 260px; margin: 10px auto 4px; }
   .ed-side .cap { text-align: center; }
@@ -284,6 +296,45 @@
     </details>
   </section>
 
+  <section class="card" id="faceCard">
+    <div class="row">
+      <h2 style="margin:0" data-i18n="face_title"></h2>
+      <div class="spacer"></div>
+      <label class="row small" style="gap:6px; cursor:pointer"><input type="checkbox" id="faceOn"> <span data-i18n="face_on"></span></label>
+    </div>
+    <p class="muted small" style="margin:6px 0 0" data-i18n="face_intro"></p>
+    <div id="faceBody" class="face-grid hidden">
+      <div>
+        <div class="watch" id="faceWatch"><img id="facePrev" alt=""></div>
+        <div class="cap muted small" style="text-align:center" data-i18n="face_prev_cap"></div>
+      </div>
+      <div class="settings" style="grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))">
+        <label class="f"><span data-i18n="face_color"></span>
+          <select id="fColor"><option value="farbe" data-i18n="fc_color"></option><option value="grau" data-i18n="fc_gray"></option><option value="sw" data-i18n="fc_bw"></option></select>
+        </label>
+        <label class="f"><span data-i18n="face_pos"></span>
+          <select id="fPos"><option value="oben" data-i18n="fp_top"></option><option value="mitte" data-i18n="fp_mid"></option><option value="unten" data-i18n="fp_bottom"></option></select>
+        </label>
+        <label class="f"><span data-i18n="face_mode"></span>
+          <select id="fMode"><option value="fest" data-i18n="fm_static"></option><option value="diashow" data-i18n="fm_slide"></option></select>
+        </label>
+        <label class="f" id="fIntWrap"><span data-i18n="face_interval"></span>
+          <select id="fInt">
+            <option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option>
+            <option value="30">30 min</option><option value="60">1 h</option><option value="180">3 h</option>
+            <option value="360">6 h</option><option value="720">12 h</option><option value="1440">24 h</option>
+          </select>
+        </label>
+        <div class="f" style="grid-column: 1 / -1"><span data-i18n="face_fields"></span><ul id="fFields" class="fields"></ul></div>
+        <label class="f" id="fTextWrap" style="grid-column: 1 / -1"><span data-i18n="face_text"></span>
+          <input type="text" id="fText" maxlength="30">
+        </label>
+      </div>
+    </div>
+    <p class="muted small hidden" id="facePicks" style="margin:12px 0 0"></p>
+    <p class="muted small hidden" id="faceHow" style="margin:4px 0 0" data-i18n="face_howto"></p>
+  </section>
+
   <section class="card">
     <div class="action">
       <button class="primary" id="go" data-i18n="go"></button>
@@ -381,6 +432,35 @@
 "use strict";
 const I18N = {
   en: {
+    face_title: "Watch face",
+    face_on: "Also create a watch face",
+    face_intro: "Your picture as a watch face with the time – always visible on the display.",
+    face_prev_cap: "Preview with example values",
+    face_color: "Look",
+    fc_color: "Color",
+    fc_gray: "Black & white (grayscale)",
+    fc_bw: "Black & white (high contrast)",
+    face_pos: "Position",
+    fp_top: "top",
+    fp_mid: "middle",
+    fp_bottom: "bottom",
+    face_mode: "Picture change",
+    fm_static: "fixed picture",
+    fm_slide: "slideshow",
+    face_interval: "Change every",
+    face_fields: "Shown on the watch face (tick to show, ▲▼ to change the order)",
+    fld_zeit: "Time",
+    fld_datum: "Date",
+    fld_akku: "Battery",
+    fld_schritte: "Steps",
+    fld_puls: "Heart rate",
+    fld_text: "Own text",
+    face_text: "Own text (max. 30 characters)",
+    face_picks: "{n} picture(s) marked for the watch face (⌚ in the picture list).",
+    face_picks_none: "No picture marked – picture 1 is used. Mark pictures with ⌚ in the picture list.",
+    face_howto: "On the watch: hold UP → Watch face → choose “Photo Face”.",
+    face_done: "Then choose the watch face: hold UP → Watch face → “Photo Face”.",
+    face_mark: "Use on the watch face",
     archive: "Archive",
     archive_text: "Pictures you remove from the list are kept here, with their crop. Restore them or delete them for good. They are stored in the folder “archive” next to the program (on the USB stick in the portable version).",
     archive_empty: "The archive is empty.",
@@ -445,6 +525,35 @@ const I18N = {
     reconnected: "Connected again", offline: "No connection to the Foto-Uploader – is the program still running?"
   },
   de: {
+    face_title: "Zifferblatt",
+    face_on: "Auch ein Zifferblatt erstellen",
+    face_intro: "Dein Bild als Zifferblatt mit Uhrzeit – immer sichtbar auf dem Display.",
+    face_prev_cap: "Vorschau mit Beispielwerten",
+    face_color: "Darstellung",
+    fc_color: "Farbe",
+    fc_gray: "Schwarz-Weiß (Graustufen)",
+    fc_bw: "Schwarz-Weiß (starker Kontrast)",
+    face_pos: "Position",
+    fp_top: "oben",
+    fp_mid: "Mitte",
+    fp_bottom: "unten",
+    face_mode: "Bildwechsel",
+    fm_static: "festes Bild",
+    fm_slide: "Diashow",
+    face_interval: "Wechseln alle",
+    face_fields: "Auf dem Zifferblatt (Haken = anzeigen, ▲▼ = Reihenfolge)",
+    fld_zeit: "Uhrzeit",
+    fld_datum: "Datum",
+    fld_akku: "Akku",
+    fld_schritte: "Schritte",
+    fld_puls: "Puls",
+    fld_text: "Eigener Text",
+    face_text: "Eigener Text (max. 30 Zeichen)",
+    face_picks: "{n} Bild(er) fürs Zifferblatt markiert (⌚ in der Bilderliste).",
+    face_picks_none: "Kein Bild markiert – Bild 1 wird verwendet. Bilder mit ⌚ in der Bilderliste markieren.",
+    face_howto: "Auf der Uhr: UP gedrückt halten → Zifferblatt → „Photo Face“ wählen.",
+    face_done: "Danach das Zifferblatt wählen: UP gedrückt halten → Zifferblatt → „Photo Face“.",
+    face_mark: "Fürs Zifferblatt verwenden",
     archive: "Archiv",
     archive_text: "Bilder, die du aus der Liste entfernst, landen hier – mit ihrem Zuschnitt. Du kannst sie zurückholen oder endgültig löschen. Sie liegen im Ordner „archive“ neben dem Programm (bei der portablen Version auf dem USB-Stick).",
     archive_empty: "Das Archiv ist leer.",
@@ -509,6 +618,35 @@ const I18N = {
     reconnected: "Wieder verbunden", offline: "Keine Verbindung zum Foto-Uploader – läuft das Programm noch?"
   },
   es: {
+    face_title: "Esfera",
+    face_on: "Crear también una esfera",
+    face_intro: "Tu foto como esfera con la hora, siempre visible en la pantalla.",
+    face_prev_cap: "Vista previa con valores de ejemplo",
+    face_color: "Aspecto",
+    fc_color: "Color",
+    fc_gray: "Blanco y negro (escala de grises)",
+    fc_bw: "Blanco y negro (alto contraste)",
+    face_pos: "Posición",
+    fp_top: "arriba",
+    fp_mid: "centro",
+    fp_bottom: "abajo",
+    face_mode: "Cambio de imagen",
+    fm_static: "imagen fija",
+    fm_slide: "presentación",
+    face_interval: "Cambiar cada",
+    face_fields: "En la esfera (marca para mostrar, ▲▼ para el orden)",
+    fld_zeit: "Hora",
+    fld_datum: "Fecha",
+    fld_akku: "Batería",
+    fld_schritte: "Pasos",
+    fld_puls: "Pulso",
+    fld_text: "Texto propio",
+    face_text: "Texto propio (máx. 30 caracteres)",
+    face_picks: "{n} foto(s) marcada(s) para la esfera (⌚ en la lista de fotos).",
+    face_picks_none: "Ninguna foto marcada: se usa la foto 1. Marca fotos con ⌚ en la lista.",
+    face_howto: "En el reloj: mantén UP → Esfera → elige «Photo Face».",
+    face_done: "Después elige la esfera: mantén UP → Esfera → «Photo Face».",
+    face_mark: "Usar en la esfera",
     archive: "Archivo",
     archive_text: "Las fotos que quitas de la lista se guardan aquí, con su recorte. Puedes recuperarlas o borrarlas para siempre. Están en la carpeta «archive» junto al programa (en la memoria USB en la versión portátil).",
     archive_empty: "El archivo está vacío.",
@@ -573,6 +711,35 @@ const I18N = {
     reconnected: "Conectado de nuevo", offline: "Sin conexión con el Foto-Uploader: ¿sigue abierto el programa?"
   },
   fr: {
+    face_title: "Cadran",
+    face_on: "Créer aussi un cadran",
+    face_intro: "Ta photo comme cadran avec l'heure – toujours visible à l'écran.",
+    face_prev_cap: "Aperçu avec des valeurs d'exemple",
+    face_color: "Rendu",
+    fc_color: "Couleur",
+    fc_gray: "Noir et blanc (niveaux de gris)",
+    fc_bw: "Noir et blanc (fort contraste)",
+    face_pos: "Position",
+    fp_top: "en haut",
+    fp_mid: "au centre",
+    fp_bottom: "en bas",
+    face_mode: "Changement d'image",
+    fm_static: "image fixe",
+    fm_slide: "diaporama",
+    face_interval: "Changer toutes les",
+    face_fields: "Sur le cadran (coche = afficher, ▲▼ = ordre)",
+    fld_zeit: "Heure",
+    fld_datum: "Date",
+    fld_akku: "Batterie",
+    fld_schritte: "Pas",
+    fld_puls: "Fréquence cardiaque",
+    fld_text: "Texte perso",
+    face_text: "Texte perso (30 caractères max.)",
+    face_picks: "{n} photo(s) marquée(s) pour le cadran (⌚ dans la liste).",
+    face_picks_none: "Aucune photo marquée – la photo 1 est utilisée. Marque des photos avec ⌚ dans la liste.",
+    face_howto: "Sur la montre : maintenir UP → Cadran → choisir « Photo Face ».",
+    face_done: "Choisis ensuite le cadran : maintenir UP → Cadran → « Photo Face ».",
+    face_mark: "Utiliser sur le cadran",
     archive: "Archives",
     archive_text: "Les photos que tu retires de la liste sont gardées ici, avec leur recadrage. Tu peux les récupérer ou les supprimer définitivement. Elles sont dans le dossier « archive » à côté du programme (sur la clé USB pour la version portable).",
     archive_empty: "Les archives sont vides.",
@@ -697,6 +864,7 @@ async function loadPhotos() {
   const d = await api("/api/photos");
   photos = d.photos; maxPhotos = d.max;
   $("archiveCount").textContent = d.archived ? "(" + d.archived + ")" : "";
+  setTimeout(renderFace, 0);
   renderPhotos();
 }
 
@@ -718,6 +886,7 @@ function renderPhotos() {
       <div class="moves"><button data-m="-1" title="${t("move_fwd")}">▲</button><button data-m="1" title="${t("move_back")}">▼</button></div>
       ${p.crop ? `<span class="badge">${t("cropped")}</span>` : ""}
       <button class="cut">✂ ${t("crop")}</button>
+      ${faceEnabled() ? `<button class="fc${p.face ? " on" : ""}" title="${t("face_mark")}">⌚</button>` : ""}
       <div class="meta"><div class="n"></div><div class="d"></div></div>`;
     const img = el.querySelector("img");
     if (view === "uhr") {
@@ -733,6 +902,12 @@ function renderPhotos() {
     if (small) { d.classList.add("warn"); d.title = t("small_title"); d.textContent += " · " + t("small"); }
     el.querySelector(".del").onclick = (e) => { e.stopPropagation(); removePhoto(p.name); };
     el.querySelector(".cut").onclick = (e) => { e.stopPropagation(); openEditor(i); };
+    const fc = el.querySelector(".fc");
+    if (fc) fc.onclick = async (e) => {
+      e.stopPropagation();
+      try { await post("/api/face", { name: p.name, on: !p.face }); } catch (err) { toast(err.message); }
+      loadPhotos();
+    };
     el.addEventListener("click", () => openEditor(i));
     el.querySelectorAll(".moves button").forEach(b => b.onclick = (e) => { e.stopPropagation(); move(i, i + Number(b.dataset.m)); });
     addDragHandlers(el);
@@ -1073,6 +1248,7 @@ async function loadSettings() {
     el.value = k === "zoomPreset" ? zoomPreset(settings) : (settings[k] || "").trim();
   });
   $("modelName").textContent = MODEL_NAMES[settings.geraet.trim()] || settings.geraet;
+  renderFace();
 }
 document.querySelectorAll("[data-k]").forEach(el => el.addEventListener("change", async () => {
   const k = el.dataset.k;
@@ -1184,7 +1360,7 @@ function renderJob() {
     msg.innerHTML = `<b>${t("installing")}</b> <span class="muted small">${t("no_unplug")}</span>`;
   } else if (j.phase === "done") {
     msg.innerHTML = j.install
-      ? `<div class="banner ok"><b>${escapeHtml(j.message)}</b>${t("done_install")}</div>`
+      ? `<div class="banner ok"><b>${escapeHtml(j.message)}</b>${t("done_install")}${j.face ? " " + t("face_done") : ""}</div>`
       : `<div class="banner ok"><b>${escapeHtml(j.message)}</b>${t("done_build")}</div>`;
   } else if (j.phase === "error") {
     msg.innerHTML = `<div class="banner err"><b>${t("failed")}</b><pre></pre></div>`;
@@ -1204,6 +1380,77 @@ function renderJob() {
   if (ended && lastPhase && !["done", "error", "cancelled"].includes(lastPhase)) loadPhotos();
   lastPhase = j.phase;
 }
+
+const FIELD_KEYS = ["zeit", "datum", "akku", "schritte", "puls", "text"];
+let faceSig = "";
+const sv = (k, d) => ((settings[k] || d) + "").trim();
+function faceEnabled() { return sv("zifferblatt", "nein") === "ja"; }
+function faceEnabledFields() {
+  return sv("zb_felder", "").split(/[,;\s]+/).filter(k => FIELD_KEYS.includes(k));
+}
+function renderFace() {
+  if (!settings || !$("faceOn")) return;
+  const on = faceEnabled();
+  $("faceOn").checked = on;
+  ["faceBody", "facePicks", "faceHow"].forEach(id => $(id).classList.toggle("hidden", !on));
+  if (!on) return;
+  $("fColor").value = sv("zb_farbe", "farbe");
+  $("fPos").value = sv("zb_position", "mitte");
+  $("fMode").value = sv("zb_modus", "fest");
+  const iv = parseInt(sv("zb_intervall", "15"), 10) || 15;
+  const opts = [...$("fInt").options].map(o => +o.value);
+  $("fInt").value = String(opts.reduce((a, b) => Math.abs(b - iv) < Math.abs(a - iv) ? b : a));
+  $("fIntWrap").classList.toggle("hidden", $("fMode").value !== "diashow");
+  if (document.activeElement !== $("fText")) $("fText").value = sv("zb_text", "");
+  const en = faceEnabledFields();
+  const order = [...en, ...FIELD_KEYS.filter(k => !en.includes(k))];
+  const ul = $("fFields");
+  ul.innerHTML = "";
+  order.forEach((k, i) => {
+    const li = document.createElement("li");
+    li.className = en.includes(k) ? "" : "off";
+    li.innerHTML = `<input type="checkbox" ${en.includes(k) ? "checked" : ""}><span class="sp">${t("fld_" + k)}</span>` +
+      `<button data-m="-1" title="${t("move_fwd")}">▲</button><button data-m="1" title="${t("move_back")}">▼</button>`;
+    li.querySelector("input").onchange = (e) => {
+      const next = order.filter(x => x === k ? e.target.checked : en.includes(x));
+      saveFace({ zb_felder: next.join(", ") });
+    };
+    li.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const j = i + Number(b.dataset.m);
+      if (j < 0 || j >= order.length) return;
+      const o = order.slice(); [o[i], o[j]] = [o[j], o[i]];
+      saveFace({ zb_felder: o.filter(x => en.includes(x)).join(", ") });
+    });
+    ul.appendChild(li);
+  });
+  $("fTextWrap").classList.toggle("hidden", !en.includes("text"));
+  const n = photos.filter(p => p.face).length;
+  $("facePicks").textContent = n ? t("face_picks", { n }) : t("face_picks_none");
+  const sig = JSON.stringify([settings, photos.filter(p => p.face).map(p => p.name + cropSig(p.crop)),
+                              photos.length ? photos[0].name + cropSig(photos[0].crop) : "", LANG]);
+  if (sig !== faceSig) {
+    faceSig = sig;
+    $("faceWatch").classList.add("loading");
+    const img = $("facePrev");
+    img.onload = img.onerror = () => $("faceWatch").classList.remove("loading");
+    img.src = "/api/face/preview?v=" + Date.now();
+  }
+}
+async function saveFace(change) {
+  try { await post("/api/settings", change); } catch (e) { toast(e.message, 6000); }
+  await loadSettings();
+  renderPhotos();
+}
+$("faceOn").onchange = () => saveFace({ zifferblatt: $("faceOn").checked ? "ja" : "nein" });
+$("fColor").onchange = () => saveFace({ zb_farbe: $("fColor").value });
+$("fPos").onchange = () => saveFace({ zb_position: $("fPos").value });
+$("fMode").onchange = () => saveFace({ zb_modus: $("fMode").value });
+$("fInt").onchange = () => saveFace({ zb_intervall: $("fInt").value });
+let fTextTimer = null;
+$("fText").oninput = () => {
+  clearTimeout(fTextTimer);
+  fTextTimer = setTimeout(() => saveFace({ zb_text: $("fText").value.replace(/[;#%"\r\n]/g, "").trim() }), 600);
+};
 
 function renderPortable() {
   const p = status.portable || {};

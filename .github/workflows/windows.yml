@@ -70,6 +70,7 @@ jobs:
           Copy-Item -Recurse resources\drawables, resources\strings stage\resources\
           Copy-Item manifest.xml, monkey.jungle, einstellungen.ini, LICENSE, README_DE.txt stage\
           Copy-Item -Recurse samples stage\
+          Copy-Item -Recurse face stage\
           Move-Item jre stage\jre
           New-Item -ItemType Directory stage\photos | Out-Null
 
@@ -94,11 +95,14 @@ jobs:
       - name: Test - process pictures
         run: |
           Copy-Item samples\* stage\photos\
+          Add-Content stage\einstellungen.ini "`r`nzifferblatt = ja`r`nzb_farbe = grau`r`n"
           $p = Start-Process stage\Foto-Uploader.exe -ArgumentList "--build","--nur-bilder" -Wait -PassThru -NoNewWindow -RedirectStandardOutput build.txt
           Get-Content build.txt
           if ($p.ExitCode -ne 0) { exit 1 }
           if (-not (Test-Path stage\resources\photos\photos.xml)) { exit 1 }
           if (-not (Test-Path stage\source\PhotoData.mc)) { exit 1 }
+          if (-not (Test-Path stage\face\resources\photos\face01.png)) { exit 1 }
+          if (-not (Test-Path stage\face\source\FaceData.mc)) { exit 1 }
 
       - name: Test - interface
         run: |
@@ -118,7 +122,9 @@ jobs:
             if (Test-Path $d) { Remove-Item -Recurse -Force $d }
           }
           New-Item -ItemType Directory stage\photos | Out-Null
-          Remove-Item -Force -ErrorAction SilentlyContinue stage\source\PhotoData.mc
+          Remove-Item -Force -ErrorAction SilentlyContinue stage\source\PhotoData.mc, stage\face\source\FaceData.mc
+          if (Test-Path stage\face\resources\photos) { Remove-Item -Recurse -Force stage\face\resources\photos }
+          Copy-Item einstellungen.ini stage\ -Force
 
       - name: Installer (Inno Setup)
         run: |

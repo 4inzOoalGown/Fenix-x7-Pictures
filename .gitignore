@@ -24,3 +24,5 @@ packaging/icon.ico
 # Copied Garmin SDK (portable mode) - never commit, Garmin license
 ConnectIQ/
 archive/
+face/resources/photos/
+face/source/FaceData.mc

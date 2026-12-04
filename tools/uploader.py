@@ -73,6 +73,13 @@ EDITABLE = {
     "diashow_sekunden": r"^[0-9]{1,3}$",
     "info_beim_start": r"^(ja|nein)$",
     "sprache": r"^(|en|de|es|fr)$",
+    "zifferblatt": r"^(ja|nein)$",
+    "zb_farbe": r"^(farbe|grau|sw)$",
+    "zb_modus": r"^(fest|diashow)$",
+    "zb_intervall": r"^[0-9]{1,4}$",
+    "zb_felder": r"^[a-z, ]{0,80}$",
+    "zb_text": r"^[^;#%\r\n\"]{0,30}$",
+    "zb_position": r"^(oben|mitte|unten)$",
 }
 
 
@@ -505,6 +512,91 @@ def load_samples():
     return len(files)
 
 
+# Watch face
+def face_keys():
+    try:
+        data = json.loads(build.FACE_SEL_FILE.read_text(encoding="utf-8"))
+        return [k for k in data if isinstance(k, str)] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def set_face(name, on):
+    if not (PHOTOS_DIR / name).is_file():
+        raise ValueError(tr("photo_not_found"))
+    key = build.crop_key(name)
+    keys = [k for k in face_keys() if k != key]
+    if on:
+        keys.append(key)
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    build.FACE_SEL_FILE.write_text(json.dumps(keys), encoding="utf-8")
+
+
+def forget_face(names):
+    drop = {build.crop_key(n) for n in names}
+    keys = face_keys()
+    if any(k in drop for k in keys):
+        build.FACE_SEL_FILE.write_text(json.dumps([k for k in keys if k not in drop]), encoding="utf-8")
+
+
+FACE_SAMPLE = {
+    "en": ("Thu 4 Dec", "steps"), "de": ("Do 4 Dez", "Schritte"),
+    "es": ("jue 4 dic", "pasos"), "fr": ("jeu 4 déc", "pas"),
+}
+
+
+def _font(size):
+    from PIL import ImageFont
+    for name in ("arialbd.ttf", "segoeuib.ttf", "arial.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def render_face(scale=2):
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+    settings, screen, palette = renderer.context()
+    files = list_photos()
+    S = screen[0]
+    canvas = Image.new("RGB", (S, S), (0, 0, 0))
+    if files:
+        build.CROPS.clear()
+        build.CROPS.update(build.load_crops())
+        f = build.face_files(files)[0]
+        im, err = build.load_image(Image, ImageOps, f)
+        if im is not None:
+            canvas = build.face_picture((Image, ImageOps, ImageEnhance, ImageFilter),
+                                        build.to_rgb(Image, im), S, settings, palette)
+    lang = settings["sprache"]
+    date, steps = FACE_SAMPLE.get(lang, FACE_SAMPLE["en"])
+    values = {"zeit": "10:08", "datum": date, "akku": "87%", "schritte": "6543 " + steps,
+              "puls": "62 " + i18n.tr("w_bpm", lang), "text": settings["zb_text"]}
+    rows = [(values[k], k == "zeit") for k in settings["zb_felder"] if values.get(k)]
+    big, small = int(S * 0.24), int(S * 0.085)
+    hb, hs = int(S * 0.27), int(S * 0.11)
+    total = sum(hb if b else hs for _, b in rows)
+    y = {"oben": S * 16 // 100, "unten": S * 86 // 100 - total}.get(settings["zb_position"], (S - total) // 2)
+    draw = ImageDraw.Draw(canvas)
+    for text, is_big in rows:
+        h = hb if is_big else hs
+        draw.text((S // 2, y + h // 2), text, font=_font(big if is_big else small), fill=(255, 255, 255),
+                  anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0))
+        y += h
+    canvas = canvas.resize((S * scale, S * scale), Image.NEAREST)
+    mask = Image.new("L", canvas.size, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, canvas.width - 1, canvas.height - 1), fill=255)
+    out = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    out.paste(canvas, (0, 0), mask)
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return buf.getvalue()
+
+
 # Archive
 def _read_json(path):
     try:
@@ -548,6 +640,7 @@ def move_to_archive(paths):
             crop = crops.pop(build.crop_key(p.name), None)
             if crop:
                 acrops[target.name] = crop
+        forget_face([p.name for p in paths])
         save_crops(crops)
         _write_json(ARCHIVE_CROPS, acrops)
 
@@ -627,6 +720,7 @@ def archive_info():
 def photo_info():
     files = list_photos()
     crops = {k: build.valid_crop(v) for k, v in load_crops().items()}
+    faces = set(face_keys())
     out = []
     for p in files:
         st = p.stat()
@@ -649,7 +743,7 @@ def photo_info():
             dims = [max(1, round(dims[0] * crop["w"])), max(1, round(dims[1] * crop["h"]))]
         out.append({"name": p.name, "label": os.path.splitext(base_name(p.name))[0].replace("_", " "),
                     "size": st.st_size, "dims": dims, "v": int(st.st_mtime),
-                    "crop": crop})
+                    "crop": crop, "face": build.crop_key(p.name) in faces})
     return out
 
 
@@ -838,7 +932,8 @@ def inputs_fingerprint():
     for p in list_photos():
         st = p.stat()
         h.update("{}|{}|{}\n".format(p.name, st.st_size, st.st_mtime_ns).encode("utf-8"))
-    for p in [SETTINGS_FILE, Path(build.__file__), PROJECT / "manifest.xml", build.CROP_FILE] + \
+    for p in [SETTINGS_FILE, Path(build.__file__), PROJECT / "manifest.xml", build.CROP_FILE,
+              build.FACE_SEL_FILE] + sorted((PROJECT / "face" / "source").glob("*.mc")) + \
             sorted((PROJECT / "source").glob("*.mc")):
         if p.name == "PhotoData.mc":
             continue
@@ -863,6 +958,7 @@ class Job:
         self.proc = None
         self.cancel_flag = threading.Event()
         self.skipped_build = False
+        self.face = False
         self.lock = threading.Lock()
 
     def add(self, line):
@@ -875,7 +971,7 @@ class Job:
         with self.lock:
             return {"phase": self.phase, "step": self.step, "total": self.total,
                     "step_text": self.step_text, "message": self.message,
-                    "install": self.install, "skipped_build": self.skipped_build,
+                    "install": self.install, "skipped_build": self.skipped_build, "face": self.face,
                     "lines": self.lines[since:], "line_count": len(self.lines),
                     "elapsed": round((self.finished or time.time()) - self.started)}
 
@@ -997,24 +1093,32 @@ class Job:
         self.phase = "install"
         self.step_text = tr("job_installing")
         monitor.paused = True
-        if TEST_WATCH_DIR:
-            dest = Path(TEST_WATCH_DIR) / "GARMIN" / "Apps" / PRG_FILE.name
-            self.add("  Copying {} -> {}".format(PRG_FILE, dest))
-            shutil.copyfile(str(PRG_FILE), str(dest))
-            self.add("  DONE - the app is on the watch.")
-            return
-        if not IS_WINDOWS:
-            raise JobError(tr("job_install_windows_only"))
-        rc = self._run_proc(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                             "Bypass", "-File", str(INSTALL_PS1), "-PrgPath", str(PRG_FILE), "-Yes"],
-                            "utf-8")
-        if self.cancel_flag.is_set():
-            raise JobError(tr("job_cancelled"))
-        if rc != 0:
-            with self.lock:
-                errs = [l.strip() for l in self.lines if "ERROR:" in l]
-            raise JobError(tr("job_install_failed") + ("\n" + errs[-1] if errs else "") +
-                           "\n" + tr("job_install_tip"))
+        files = [PRG_FILE]
+        try:
+            if build.load_settings()["zifferblatt"] and build.FACE_PRG.is_file():
+                files.append(build.FACE_PRG)
+                self.face = True
+        except build.BuildError:
+            pass
+        for prg in files:
+            if TEST_WATCH_DIR:
+                dest = Path(TEST_WATCH_DIR) / "GARMIN" / "Apps" / prg.name
+                self.add("  Copying {} -> {}".format(prg, dest))
+                shutil.copyfile(str(prg), str(dest))
+                self.add("  DONE - {} is on the watch.".format(prg.name))
+                continue
+            if not IS_WINDOWS:
+                raise JobError(tr("job_install_windows_only"))
+            rc = self._run_proc(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                 "Bypass", "-File", str(INSTALL_PS1), "-PrgPath", str(prg), "-Yes"],
+                                "utf-8")
+            if self.cancel_flag.is_set():
+                raise JobError(tr("job_cancelled"))
+            if rc != 0:
+                with self.lock:
+                    errs = [l.strip() for l in self.lines if "ERROR:" in l]
+                raise JobError(tr("job_install_failed") + ("\n" + errs[-1] if errs else "") +
+                               "\n" + tr("job_install_tip"))
 
     def cancel(self):
         self.cancel_flag.set()
@@ -1109,6 +1213,8 @@ class Handler(BaseHTTPRequestHandler):
                 if icon.is_file():
                     return self._send(200, icon.read_bytes(), "image/png")
                 return self._error("Not found.", HTTPStatus.NOT_FOUND)
+            if path == "/api/face/preview":
+                return self._send(200, render_face(2 if q.get("scale", ["2"])[0] != "1" else 1), "image/png")
             if path == "/api/archive":
                 return self._send(200, archive_info())
             if path == "/api/photos":
@@ -1222,6 +1328,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError(tr("busy_build"))
                 body = self._json()
                 set_crop(str(body.get("name", "")), body.get("crop"))
+                return self._send(200, {"ok": True})
+            if url.path == "/api/face":
+                body = self._json()
+                set_face(str(body.get("name", "")), bool(body.get("on")))
                 return self._send(200, {"ok": True})
             if url.path == "/api/portable":
                 global _portable

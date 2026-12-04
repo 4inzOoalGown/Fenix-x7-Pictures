@@ -18,6 +18,8 @@ T = {
     "w_pan_v": {"en": "Up/Down", "de": "Hoch/Runter", "es": "Arriba/Abajo", "fr": "Haut/Bas"},
     "w_pan_h": {"en": "Left/Right", "de": "Links/Rechts", "es": "Izq./Der.", "fr": "Gauche/Droite"},
     "w_zoom": {"en": "Zoom +/-", "de": "Zoom +/-", "es": "Zoom +/-", "fr": "Zoom +/-"},
+    "w_steps": {"en": "steps", "de": "Schritte", "es": "pasos", "fr": "pas"},
+    "w_bpm": {"en": "bpm", "de": "bpm", "es": "ppm", "fr": "bpm"},
 
     # Photos
     "unsupported_image": {"en": "'{name}' is not a supported picture (PNG, JPG, WEBP, HEIC ...).",
@@ -148,6 +150,8 @@ T = {
     "step_6_images": {"en": "Pictures processed", "de": "Bilder verarbeitet", "es": "Fotos procesadas",
                       "fr": "Photos traitées"},
     "step_7": {"en": "Compiling the app", "de": "App kompilieren", "es": "Compilando la app", "fr": "Compilation de l'app"},
+    "step_9": {"en": "Building the watch face", "de": "Zifferblatt erstellen", "es": "Creando la esfera",
+               "fr": "Création du cadran"},
     "step_8": {"en": "Checking app size", "de": "Größe der App prüfen", "es": "Comprobando el tamaño de la app",
                "fr": "Vérification de la taille de l'app"},
 

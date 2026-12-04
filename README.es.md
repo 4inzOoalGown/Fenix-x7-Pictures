@@ -46,6 +46,7 @@ Copia el Garmin SDK solo para tu propio uso: no compartas una memoria o carpeta 
   - Si el reloj aún no está conectado, el programa espera hasta detectarlo.
   - Si las fotos y los ajustes no han cambiado, no se vuelve a crear la app y se copia directamente.
   - La versión anterior se guarda automáticamente en `backup\`.
+- **Esfera «Photo Face»:** tu foto como esfera con hora, fecha, batería, pasos, pulso o texto propio; todo se activa, desactiva y ordena en el PC. En color, escala de grises o blanco y negro de alto contraste, imagen fija o presentación con intervalo a elegir.
 - **App en el reloj:**
   - Pasar fotos con UP/DOWN o deslizando.
   - Zoom de 1× a 4×: los niveles se calculan a partir de las fotos originales y por eso son nítidos.
