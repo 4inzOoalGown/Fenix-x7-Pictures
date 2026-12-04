@@ -2,6 +2,8 @@
 
 # Fenix 7 / 7X Pictures – photo gallery for Garmin watches
 
+> **Status:** This project is finished and is no longer actively developed. The current version works and stays available. Questions in the Discussions are welcome, but answers or fixes cannot be promised.
+
 View your own photos **offline** on a Garmin Fenix 7 / 7X, with zoom up to 4× and panning
 with the buttons or the touchscreen. No smartphone, no Wi-Fi and no account on the watch needed.
 

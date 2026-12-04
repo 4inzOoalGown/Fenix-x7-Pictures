@@ -2,6 +2,8 @@
 
 # Fenix 7 / 7X Pictures – galería de fotos para relojes Garmin
 
+> **Estado:** Este proyecto está terminado y ya no se desarrolla activamente. La versión actual funciona y sigue disponible. Las preguntas en las Discussions son bienvenidas, pero no se pueden prometer respuestas ni correcciones.
+
 Mira tus propias fotos **sin conexión** en un Garmin Fenix 7 / 7X, con zoom de hasta 4× y desplazamiento
 con los botones o la pantalla táctil. No necesitas smartphone, ni wifi, ni cuenta en el reloj.
 
