@@ -1,0 +1,14 @@
+# Eigene Fotos und alles, was daraus erzeugt wird (privat, nicht ins Repo)
+photos/
+resources/photos/
+vorschau/
+source/PhotoData.mc
+bin/
+# Signatur-Schluessel - niemals weitergeben
+developer_key/
+# Uploader
+.uploader/
+__pycache__/
+*.pyc
+Thumbs.db
+desktop.ini
