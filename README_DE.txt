@@ -14,6 +14,18 @@ Standard-Zielgeraet: Fenix 7X (280 x 280 Pixel). Die Fenix 7X Solar und
 
 
 --------------------------------------------------------------------------------
+ AM ALLEREINFACHSTEN: DAS WINDOWS-PROGRAMM
+--------------------------------------------------------------------------------
+
+ https://github.com/giudicea/fenix-x7-pictures/releases/latest
+ -> Foto-Uploader-Setup.exe herunterladen, oeffnen, installieren.
+ Python und Java sind enthalten. Beim ersten Start fuehrt ein Assistent durch
+ die einmalige Einrichtung des Garmin Connect IQ SDK (Abschnitt 1.3).
+ Meldet Windows "Der Computer wurde durch Windows geschuetzt":
+ "Weitere Informationen" -> "Trotzdem ausfuehren".
+
+
+--------------------------------------------------------------------------------
  AM EINFACHSTEN: DER FOTO-UPLOADER
 --------------------------------------------------------------------------------
 

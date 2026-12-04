@@ -13,3 +13,11 @@ __pycache__/
 *.pyc
 Thumbs.db
 desktop.ini
+
+# Windows-Programm
+packaging/icon.ico
+/dist/
+/build/
+/stage/
+/output/
+*.spec

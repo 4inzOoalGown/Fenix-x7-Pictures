@@ -28,7 +28,7 @@ except Exception:
     pass
 
 # Feste Werte
-PROJECT = Path(__file__).resolve().parent.parent
+PROJECT = Path(os.environ["PG_PROJECT"]) if os.environ.get("PG_PROJECT") else Path(__file__).resolve().parent.parent
 PHOTOS_DIR = PROJECT / "photos"
 CROP_FILE = PHOTOS_DIR / ".zuschnitt.json"
 RES_PHOTOS_DIR = PROJECT / "resources" / "photos"
@@ -1024,7 +1024,8 @@ def compile_app(monkeyc, key):
     try:
         result = subprocess.run(cmd, cwd=str(PROJECT), stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, universal_newlines=True,
-                                encoding="utf-8", errors="replace")
+                                encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as e:
         raise BuildError("Der Compiler konnte nicht gestartet werden ({}).\n"
                          "Ist das SDK vollstaendig installiert und Java vorhanden?".format(e))
@@ -1112,14 +1113,14 @@ def run_simulator(settings):
     return 0
 
 
-def main():
+def main(argv=None):
     global DEVICE_ID, DEVICE_NAME
     parser = argparse.ArgumentParser(description="Photo Gallery Build")
     parser.add_argument("--nur-bilder", action="store_true",
                         help="Nur Bilder verarbeiten, nicht kompilieren")
     parser.add_argument("--simulator", action="store_true",
                         help="Fertige App im Connect IQ Simulator starten")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.simulator:
         settings = load_settings()
         DEVICE_ID = settings["geraet"]
@@ -1295,9 +1296,9 @@ def main():
     return 0
 
 
-if __name__ == "__main__":
+def run(argv=None):
     try:
-        code = main()
+        code = main(argv)
     except BuildError as e:
         headline("FEHLER")
         for line in str(e).splitlines():
@@ -1314,4 +1315,8 @@ if __name__ == "__main__":
         for line in traceback.format_exc().splitlines():
             say("    " + line)
         code = 1
-    sys.exit(code)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(run())

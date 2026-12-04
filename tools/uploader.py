@@ -8,7 +8,6 @@ if sys.version_info < (3, 8):
     sys.exit(1)
 
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -29,8 +28,14 @@ try:
 except Exception:
     pass
 
-TOOLS = Path(__file__).resolve().parent
-PROJECT = TOOLS.parent
+FROZEN = bool(getattr(sys, "frozen", False))
+if FROZEN:
+    PROJECT = Path(sys.executable).resolve().parent
+    TOOLS = PROJECT / "tools"
+else:
+    TOOLS = Path(__file__).resolve().parent
+    PROJECT = TOOLS.parent
+os.environ["PG_PROJECT"] = str(PROJECT)
 PHOTOS_DIR = PROJECT / "photos"
 PREVIEW_DIR = PROJECT / "vorschau"
 STATE_DIR = PROJECT / ".uploader"
@@ -39,12 +44,15 @@ WATCH_DIR = STATE_DIR / "uhr"
 SAMPLES_DIR = PROJECT / "beispielbilder"
 LAST_BUILD = STATE_DIR / "letzter_build.json"
 SETTINGS_FILE = PROJECT / "einstellungen.ini"
+JRE_DIR = PROJECT / "jre"
 PRG_FILE = PROJECT / "bin" / "PhotoGallery.prg"
 BUILD_PY = TOOLS / "build.py"
 INSTALL_PS1 = TOOLS / "install_app.ps1"
 HTML_FILE = TOOLS / "uploader.html"
 
 DEFAULT_PORT = 8765
+OPEN_URLS = ("https://developer.garmin.com/connect-iq/sdk/",
+             "https://github.com/giudicea/fenix-x7-pictures")
 MAX_UPLOAD = 200 * 1024 * 1024
 DIRECT_EXT = (".png", ".jpg", ".jpeg")
 CONVERT_EXT = (".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".heif")
@@ -63,14 +71,11 @@ EDITABLE = {
 }
 
 
-def _load_build_module():
-    spec = importlib.util.spec_from_file_location("pg_build", str(BUILD_PY))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+import build  # noqa: E402
 
-
-build = _load_build_module()
+if (JRE_DIR / "bin" / ("java.exe" if os.name == "nt" else "java")).is_file():
+    os.environ["JAVA_HOME"] = str(JRE_DIR)
+    os.environ["PATH"] = str(JRE_DIR / "bin") + os.pathsep + os.environ.get("PATH", "")
 
 
 def log(text):
@@ -530,23 +535,21 @@ def check_setup():
     except build.BuildError:
         monkeyc = None
     items.append({"id": "sdk", "ok": monkeyc is not None,
-                  "text": "Garmin Connect IQ SDK" + (" gefunden" if monkeyc else " fehlt"),
-                  "help": None if monkeyc else build.SDK_HELP})
+                  "text": "Garmin Connect IQ SDK" + (" gefunden" if monkeyc else " fehlt")})
     dev = build.find_device_dir()
     items.append({"id": "device", "ok": dev is not None,
-                  "text": "Geraeteprofil '{}'".format(build.DEVICE_ID) + (" installiert" if dev else " fehlt"),
-                  "help": None if dev else
-                  "SDK Manager starten -> 'Devices' -> '{}' suchen -> herunterladen."
-                  .format(build.DEVICE_NAME.replace("Fenix", "fenix"))})
+                  "text": "Uhrmodell '{}' im SDK".format(build.DEVICE_NAME) + (" installiert" if dev else " fehlt")})
+    bundled = JRE_DIR.is_dir()
     java = shutil.which("java") or os.environ.get("JAVA_HOME")
     items.append({"id": "java", "ok": bool(java),
-                  "text": "Java" + (" gefunden" if java else " nicht gefunden"),
+                  "text": "Java" + (" (mitgeliefert)" if bundled else " gefunden" if java else " nicht gefunden"),
                   "help": None if java else
                   "Java installieren, z. B. Eclipse Temurin von https://adoptium.net/ "
                   "(beim Installieren 'Add to PATH' und 'Set JAVA_HOME' anhaken), danach den "
                   "Foto-Uploader neu starten."})
-    return {"ok": all(i["ok"] for i in items), "items": items,
-            "device": build.DEVICE_ID, "device_name": build.DEVICE_NAME}
+    return {"ok": all(i["ok"] for i in items), "items": items, "program": FROZEN,
+            "device": build.DEVICE_ID, "device_name": build.DEVICE_NAME,
+            "device_label": build.DEVICE_NAME.replace("Fenix", "fenix")}
 
 
 # Uhr erkennen
@@ -639,7 +642,7 @@ def inputs_fingerprint():
     for p in list_photos():
         st = p.stat()
         h.update("{}|{}|{}\n".format(p.name, st.st_size, st.st_mtime_ns).encode("utf-8"))
-    for p in [SETTINGS_FILE, BUILD_PY, PROJECT / "manifest.xml", build.CROP_FILE] + \
+    for p in [SETTINGS_FILE, Path(build.__file__), PROJECT / "manifest.xml", build.CROP_FILE] + \
             sorted((PROJECT / "source").glob("*.mc")):
         if p.name == "PhotoData.mc":
             continue
@@ -742,7 +745,8 @@ class Job:
                 pass
         self.phase = "build"
         self.step_text = "App wird erstellt"
-        rc = self._run_proc([sys.executable, "-u", str(BUILD_PY)], "utf-8")
+        cmd = [sys.executable, "--build"] if FROZEN else [sys.executable, "-u", str(BUILD_PY)]
+        rc = self._run_proc(cmd, "utf-8")
         if self.cancel_flag.is_set():
             raise JobError("Abgebrochen.")
         if rc != 0:
@@ -887,6 +891,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 return self._send(200, HTML_FILE.read_bytes(), "text/html; charset=utf-8")
+            if path in ("/favicon.ico", "/favicon.png"):
+                icon = TOOLS / "icon_master.png"
+                if icon.is_file():
+                    return self._send(200, icon.read_bytes(), "image/png")
+                return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
             if path == "/api/photos":
                 return self._send(200, {"photos": photo_info(),
                                         "max": int(read_settings_raw().get("max_bilder") or 15)})
@@ -1014,6 +1023,12 @@ class Handler(BaseHTTPRequestHandler):
                 monitor.interest()
                 monitor.refresh_now()
                 return self._send(200, {"ok": True})
+            if url.path == "/api/openurl":
+                target = str(self._json().get("url", ""))
+                if target not in OPEN_URLS:
+                    raise ValueError("Unbekannte Adresse.")
+                webbrowser.open(target)
+                return self._send(200, {"ok": True})
             if url.path == "/api/open":
                 what = self._json().get("what")
                 folder = {"photos": PHOTOS_DIR, "bin": PRG_FILE.parent,
@@ -1060,20 +1075,114 @@ def make_server(preferred):
     return Server(("127.0.0.1", 0), Handler)
 
 
+def attach_std():
+    if sys.stdout is not None or os.name != "nt":
+        return
+    try:
+        import ctypes
+        import msvcrt
+        h = ctypes.windll.kernel32.GetStdHandle(-11)
+        if h and h != -1:
+            fd = msvcrt.open_osfhandle(h, 0)
+            sys.stdout = sys.stderr = open(fd, "w", encoding="utf-8", errors="replace", buffering=1)
+    except Exception:
+        pass
+
+
+def log_to_file():
+    if sys.stdout is not None:
+        return
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        f = open(str(STATE_DIR / "protokoll.txt"), "w", encoding="utf-8", errors="replace", buffering=1)
+        sys.stdout = sys.stderr = f
+    except Exception:
+        pass
+
+
+def find_app_browser():
+    if not IS_WINDOWS:
+        return None
+    cands = []
+    for env in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+        base = os.environ.get(env)
+        if base:
+            cands.append(Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe")
+            cands.append(Path(base) / "Google" / "Chrome" / "Application" / "chrome.exe")
+    for c in cands:
+        if c.is_file():
+            return c
+    return None
+
+
+def open_window(url):
+    exe = find_app_browser()
+    if exe is None:
+        webbrowser.open(url)
+        return None
+    profile = STATE_DIR / "fenster"
+    profile.mkdir(parents=True, exist_ok=True)
+    try:
+        return subprocess.Popen([str(exe), "--app=" + url, "--user-data-dir=" + str(profile),
+                                 "--window-size=1200,920", "--no-first-run",
+                                 "--no-default-browser-check", "--disable-features=Translate"])
+    except OSError:
+        webbrowser.open(url)
+        return None
+
+
+def job_running():
+    return _job is not None and _job.finished is None
+
+
+def lifetime(server, window):
+    if window is not None:
+        started = time.time()
+        window.wait()
+        if time.time() - started > 8:
+            while job_running():
+                time.sleep(2)
+            server.shutdown()
+            return
+    while True:
+        time.sleep(5)
+        if not job_running() and time.time() - monitor.last_interest > 90:
+            server.shutdown()
+            return
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--build":
+        attach_std()
+        sys.exit(build.run(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        attach_std()
+        print(json.dumps(check_setup(), ensure_ascii=False, indent=1))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == "--detect":
+        attach_std()
+        print(json.dumps(detect_watch(), ensure_ascii=False))
+        sys.exit(0)
     import argparse
     ap = argparse.ArgumentParser(description="Foto-Uploader fuer die Photo Gallery")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
-    ap.add_argument("--kein-browser", action="store_true", help="Browser nicht automatisch oeffnen")
+    ap.add_argument("--kein-browser", action="store_true", help="kein Fenster oeffnen")
+    ap.add_argument("--fenster", action="store_true", help="als Programmfenster starten")
     args = ap.parse_args()
+    app_mode = FROZEN or args.fenster
+    if FROZEN:
+        log_to_file()
 
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
     if already_running(args.port):
         url = "http://127.0.0.1:{}/".format(args.port)
-        log("Der Foto-Uploader laeuft bereits - er wird im Browser geoeffnet: " + url)
+        log("Der Foto-Uploader laeuft bereits: " + url)
         if not args.kein_browser:
-            webbrowser.open(url)
-        time.sleep(3)
+            if app_mode:
+                open_window(url)
+            else:
+                webbrowser.open(url)
+        time.sleep(2)
         return
     server = make_server(args.port)
     port = server.server_address[1]
@@ -1088,14 +1197,17 @@ def main():
     log("Zum Beenden einfach dieses Fenster schliessen.")
     print(flush=True)
     monitor.start()
-    if not args.kein_browser:
+    if app_mode and not args.kein_browser:
+        window = open_window(url)
+        threading.Thread(target=lifetime, args=(server, window), daemon=True).start()
+    elif not args.kein_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        if _job is not None and _job.finished is None:
+        if job_running():
             _job.cancel()
 
 

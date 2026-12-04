@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foto-Uploader · Photo Gallery</title>
+<link rel="icon" href="/favicon.png">
 <style>
   :root {
     --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #677085; --line: #e2e5eb;
@@ -61,6 +62,10 @@
   .banner b { display: block; margin-bottom: 2px; }
   .banner pre { white-space: pre-wrap; margin: 6px 0 0; font: 13px/1.45 Consolas, ui-monospace, monospace; }
 
+  .wizard { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+  .wizard li.done { color: var(--ok); }
+  .wizard li.done .muted, .wizard li.done button { display: none; }
+  .wizard li.done b::after { content: "  ✓"; }
   .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .checklist li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; }
   .checklist .i { font-weight: 700; }
@@ -178,11 +183,25 @@
 
 <main>
   <div id="setup" class="card hidden">
-    <h2>Einmalige Einrichtung fehlt noch</h2>
-    <ul class="checklist" id="checklist"></ul>
+    <h2>Einmalige Einrichtung: Garmin-Werkzeug installieren</h2>
+    <p class="muted small" style="margin:0 0 12px">Um die App für deine Uhr zu bauen, braucht der Foto-Uploader das kostenlose
+      Connect IQ SDK von Garmin. Garmin erlaubt nicht, es mitzuliefern – du lädst es einmal selbst herunter (ca. 10 Minuten).
+      Dieses Fenster erkennt automatisch, wenn alles fertig ist.</p>
+    <ol class="wizard" id="wizard">
+      <li id="w1"><b>SDK Manager herunterladen und installieren.</b>
+        <div class="muted small">Auf der Garmin-Seite den „SDK Manager“ für Windows herunterladen, die Datei öffnen und installieren.</div>
+        <button id="openSdk" style="margin-top:6px">Garmin-Downloadseite öffnen</button></li>
+      <li id="w2"><b>SDK Manager starten und anmelden.</b>
+        <div class="muted small">Mit deinem Garmin-Konto – dasselbe wie in der Garmin-Connect-App. Die Lizenz bestätigen.</div></li>
+      <li id="w3"><b>SDK herunterladen.</b>
+        <div class="muted small">Im Bereich „SDK“ bei der neuesten Version auf „Download“ klicken und danach „Use as Current SDK“ wählen.</div></li>
+      <li id="w4"><b>Uhrmodell herunterladen.</b>
+        <div class="muted small">Im Bereich „Devices“ nach <b id="wDev">fenix 7X</b> suchen und genau dieses Modell herunterladen.</div></li>
+    </ol>
+    <ul class="checklist" id="checklist" style="margin-top:12px"></ul>
     <div class="row" style="margin-top:10px">
-      <button id="recheck">Nochmal prüfen</button>
-      <span class="muted small">Ausführliche Anleitung: README_DE.txt, Abschnitt 1</span>
+      <button id="recheck">Jetzt prüfen</button>
+      <span class="muted small" id="wizardHint">Wird alle paar Sekunden automatisch geprüft.</span>
     </div>
   </div>
 
@@ -328,7 +347,7 @@ const api = async (path, opts = {}) => {
   const r = await fetch(path, opts);
   let data = {};
   try { data = await r.json(); } catch (e) {}
-  if (!r.ok || data.ok === false) throw new Error(data.error || ("Fehler " + r.status));
+  if (!r.ok || (data.ok === false && data.error)) throw new Error(data.error || ("Fehler " + r.status));
   return data;
 };
 const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -702,25 +721,37 @@ document.querySelectorAll("[data-k]").forEach(el => el.addEventListener("change"
   await loadSettings(); await loadPhotos(); refreshCheck();
 }));
 
-let setupOk = true;
+let setupOk = true, checkTimer = null;
 async function refreshCheck() {
+  clearTimeout(checkTimer);
   try {
     const c = await api("/api/check");
+    const was = setupOk;
     setupOk = c.ok;
+    const by = Object.fromEntries(c.items.map(i => [i.id, i]));
+    const sdk = by.sdk && by.sdk.ok, dev = by.device && by.device.ok;
+    $("wDev").textContent = c.device_label || "fenix 7X";
+    $("w1").classList.toggle("done", !!sdk); $("w2").classList.toggle("done", !!sdk);
+    $("w3").classList.toggle("done", !!sdk); $("w4").classList.toggle("done", !!dev);
+    $("wizard").classList.toggle("hidden", !!(sdk && dev));
     const ul = $("checklist");
     ul.innerHTML = "";
-    c.items.forEach(it => {
+    c.items.filter(it => !["sdk", "device"].includes(it.id) && !it.ok).forEach(it => {
       const li = document.createElement("li");
-      li.innerHTML = `<span class="i ${it.ok ? "ok" : "no"}">${it.ok ? "✓" : "✗"}</span><span></span>`;
+      li.innerHTML = `<span class="i no">✗</span><span></span>`;
       li.lastChild.textContent = it.text;
-      if (!it.ok && it.help) { const pre = document.createElement("pre"); pre.textContent = it.help; li.appendChild(pre); }
+      if (it.help) { const pre = document.createElement("pre"); pre.textContent = it.help; li.appendChild(pre); }
       ul.appendChild(li);
     });
     $("setup").classList.toggle("hidden", c.ok);
-  } catch (e) {}
+    if (c.ok && was === false) toast("Einrichtung abgeschlossen – du kannst jetzt Bilder auf die Uhr laden.", 6000);
+    if (!c.ok) checkTimer = setTimeout(refreshCheck, 4000);
+  } catch (e) { checkTimer = setTimeout(refreshCheck, 6000); }
   updateButtons();
 }
 $("recheck").onclick = refreshCheck;
+$("openSdk").onclick = () => post("/api/openurl", { url: "https://developer.garmin.com/connect-iq/sdk/" })
+  .catch(() => window.open("https://developer.garmin.com/connect-iq/sdk/", "_blank"));
 
 function renderWatch() {
   const pill = $("watchPill"), txt = $("watchText");

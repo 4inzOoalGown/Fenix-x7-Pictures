@@ -12,6 +12,15 @@ Die Bilder kommen mit dem **Foto-Uploader** auf die Uhr:
 
 ![Zuschneiden mit Live-Vorschau der Uhr](docs/zuschneiden.png)
 
+## Download und Installation (Windows)
+
+1. Unter **[Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest)** die Datei **`Foto-Uploader-Setup.exe`** herunterladen und öffnen.
+2. Meldet Windows „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen** und dann auf **Trotzdem ausführen** klicken. Die Meldung kommt, weil das Programm nicht kostenpflichtig signiert ist.
+3. Installieren. Administratorrechte sind nicht nötig, Python und Java sind schon enthalten.
+4. **Foto-Uploader** über das Desktop-Symbol starten. Beim ersten Mal führt ein Assistent durch die einmalige Einrichtung des kostenlosen Garmin Connect IQ SDK. Das dauert etwa 10 Minuten und braucht ein Garmin-Konto. Garmin erlaubt nicht, das SDK mitzuliefern.
+
+Danach: Uhr per USB anstecken, Bilder hineinziehen, **Auf die Uhr laden** klicken.
+
 ## Funktionen
 
 - **Foto-Uploader** (Windows, läuft im Browser):
@@ -41,7 +50,7 @@ Die Bilder kommen mit dem **Foto-Uploader** auf die Uhr:
 
 Nicht unterstützt: Fenix 7S und die Pro-Modelle, die eigene Geräteprofile haben.
 
-## Installation (einmalig, ca. 20 Minuten)
+## Ohne Installationsprogramm (für Entwickler, einmalig ca. 20 Minuten)
 
 1. **Python 3** von [python.org](https://www.python.org/downloads/) installieren. Dabei **„Add python.exe to PATH“** anhaken.
 2. **Java** installieren, z. B. [Eclipse Temurin](https://adoptium.net/). Dabei „Add to PATH“ und „Set JAVA_HOME“ anhaken.
@@ -92,6 +101,7 @@ Die Uhr lädt immer nur die sichtbaren Kacheln. So bleibt der Speicherbedarf kle
 | Datei | Aufgabe |
 |---|---|
 | `FOTO_UPLOADER.bat`, `tools/uploader.py`, `tools/uploader.html` | Foto-Uploader (lokaler Webserver nur auf `127.0.0.1`) |
+| `packaging/`, `.github/workflows/windows.yml` | baut das Windows-Programm und das Installationsprogramm (GitHub Actions) |
 | `tools/build.py` | Bildverarbeitung, Zoomkacheln, Kompilieren |
 | `tools/install_app.ps1` | Uhr erkennen und App per USB (MTP) nach `GARMIN\Apps` kopieren |
 | `source/*.mc` | die App auf der Uhr (Monkey C) |
@@ -113,6 +123,8 @@ Die Landschaften in `beispielbilder/` sind per Programm erzeugt, es sind keine F
 ## Lizenz
 
 [MIT](LICENSE). Du darfst das Programm frei verwenden, ändern und weitergeben, es gibt aber keine Gewährleistung.
+
+Das Windows-Programm enthält Python und die Java-Laufzeit Eclipse Temurin (GPLv2 mit Classpath Exception, Lizenztexte im Ordner `jre\legal`).
 
 Garmin, Fenix und Connect IQ sind Marken von Garmin Ltd. bzw. ihrer Tochtergesellschaften. Dieses Projekt ist
 ein privates Hobbyprojekt und steht in keiner Verbindung zu Garmin. Das Connect IQ SDK ist nicht enthalten und
