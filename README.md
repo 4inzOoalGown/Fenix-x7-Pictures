@@ -25,6 +25,14 @@ Then: connect the watch via USB, drag pictures in, click **Send to watch**.
 
 The program and the texts on the watch are available in **English, German, Spanish and French**. The language follows Windows and can be changed at the top right.
 
+## Portable version (USB stick)
+
+1. Download **`Foto-Uploader-portable.zip`** from the [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) and unzip it onto a USB stick.
+2. Start **`Foto-Uploader.exe`** from the stick. Pictures, settings and the developer key are stored on the stick.
+3. To use it on PCs without the Garmin setup: on a PC where the Garmin SDK is set up, open **Settings → Portable version** and click **Copy Garmin SDK into the program folder** (once, about 300–700 MB). After that the stick works on any Windows PC.
+
+Only copy the Garmin SDK for your own use – do not share a stick or folder containing it.
+
 ## Features
 
 - **Foto-Uploader** (Windows, own window):

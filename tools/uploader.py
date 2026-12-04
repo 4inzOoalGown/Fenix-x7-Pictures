@@ -45,6 +45,7 @@ SAMPLES_DIR = PROJECT / "samples"
 LAST_BUILD = STATE_DIR / "letzter_build.json"
 SETTINGS_FILE = PROJECT / "einstellungen.ini"
 JRE_DIR = PROJECT / "jre"
+PORTABLE_CIQ = PROJECT / "ConnectIQ"
 PRG_FILE = PROJECT / "bin" / "PhotoGallery.prg"
 BUILD_PY = TOOLS / "build.py"
 INSTALL_PS1 = TOOLS / "install_app.ps1"
@@ -87,6 +88,9 @@ def lang():
 
 def tr(key, **kw):
     return _tr(key, lang(), **kw)
+
+if (PORTABLE_CIQ / "Sdks").is_dir() and not os.environ.get("PG_CIQ_HOME"):
+    os.environ["PG_CIQ_HOME"] = str(PORTABLE_CIQ)
 
 if (JRE_DIR / "bin" / ("java.exe" if os.name == "nt" else "java")).is_file():
     os.environ["JAVA_HOME"] = str(JRE_DIR)
@@ -422,6 +426,71 @@ class WatchRenderer:
 
 
 renderer = WatchRenderer()
+
+
+# Portable copy of the Garmin SDK
+def portable_ready():
+    return (PORTABLE_CIQ / "Sdks").is_dir() and (PORTABLE_CIQ / "Devices").is_dir()
+
+
+class PortableCopy(threading.Thread):
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.state = {"state": "copying", "done": 0, "total": 0, "error": None}
+
+    def sources(self):
+        saved = os.environ.pop("PG_CIQ_HOME", None)
+        try:
+            settings = build.load_settings()
+            monkeyc = build.find_monkeyc(settings)
+            homes = [h for h in build.ciq_homes() if h.resolve() != PORTABLE_CIQ.resolve()]
+        finally:
+            if saved:
+                os.environ["PG_CIQ_HOME"] = saved
+        if monkeyc is None or PORTABLE_CIQ.resolve() in monkeyc.resolve().parents:
+            raise ValueError(tr("port_no_sdk"))
+        sdk = monkeyc.parent.parent
+        pairs = [(sdk, PORTABLE_CIQ / "Sdks" / sdk.name)]
+        for dev in build.DEVICES:
+            for home in homes:
+                d = home / "Devices" / dev
+                if d.is_dir():
+                    pairs.append((d, PORTABLE_CIQ / "Devices" / dev))
+                    break
+        return pairs
+
+    def run(self):
+        try:
+            files = []
+            for src, dst in self.sources():
+                dst.mkdir(parents=True, exist_ok=True)
+                for root, dirs, names in os.walk(str(src)):
+                    dirs[:] = [d for d in dirs if d.lower() not in ("samples", "doc", "docs")]
+                    for n in names:
+                        f = Path(root) / n
+                        files.append((f, dst / f.relative_to(src)))
+            self.state["total"] = sum(f.stat().st_size for f, _ in files)
+            for f, target in files:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if not (target.is_file() and target.stat().st_size == f.stat().st_size):
+                    shutil.copy2(str(f), str(target))
+                self.state["done"] += f.stat().st_size
+            os.environ["PG_CIQ_HOME"] = str(PORTABLE_CIQ)
+            self.state["state"] = "done"
+        except ValueError as e:
+            self.state.update(state="error", error=str(e))
+        except Exception as e:
+            self.state.update(state="error", error=tr("port_failed", err="{}: {}".format(type(e).__name__, e)))
+
+
+_portable = None
+
+
+def portable_status():
+    s = dict(_portable.state) if _portable else {"state": "idle", "done": 0, "total": 0, "error": None}
+    s["ready"] = portable_ready()
+    s["active"] = os.environ.get("PG_CIQ_HOME", "") == str(PORTABLE_CIQ)
+    return s
 
 
 def load_samples():
@@ -963,7 +1032,7 @@ class Handler(BaseHTTPRequestHandler):
                     prg = {"size": PRG_FILE.stat().st_size, "time": int(PRG_FILE.stat().st_mtime)}
                 return self._send(200, {"devices": devices, "checked": st["checked"] > 0,
                                         "watch_error": st["error"], "configured": configured,
-                                        "job": job, "prg": prg,
+                                        "job": job, "prg": prg, "portable": portable_status(),
                                         "preview": (PREVIEW_DIR / "00_uebersicht.png").is_file()})
             if path.startswith("/vorschau/"):
                 name = urllib.parse.unquote(path[len("/vorschau/"):])
@@ -1022,6 +1091,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError(tr("busy_build"))
                 body = self._json()
                 set_crop(str(body.get("name", "")), body.get("crop"))
+                return self._send(200, {"ok": True})
+            if url.path == "/api/portable":
+                global _portable
+                if busy:
+                    raise ValueError(tr("busy_job"))
+                if _portable is None or _portable.state["state"] != "copying":
+                    _portable = PortableCopy()
+                    _portable.start()
                 return self._send(200, {"ok": True})
             if url.path == "/api/samples":
                 if busy and _job.phase == "build":

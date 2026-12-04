@@ -25,6 +25,14 @@ Ensuite : branche la montre en USB, glisse les photos, clique sur **Envoyer sur 
 
 Le programme et les textes de la montre existent en **français, anglais, allemand et espagnol**. La langue suit celle de Windows et peut être changée en haut à droite.
 
+## Version portable (clé USB)
+
+1. Télécharge **`Foto-Uploader-portable.zip`** dans les [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) et décompresse-le sur une clé USB.
+2. Lance **`Foto-Uploader.exe`** depuis la clé. Les photos, les réglages et la clé développeur sont enregistrés sur la clé.
+3. Pour l'utiliser sur des PC sans configuration Garmin : sur un PC où le Garmin SDK est configuré, ouvre **Réglages → Version portable** et clique sur **Copier le Garmin SDK dans le dossier du programme** (une fois, environ 300–700 Mo). Ensuite la clé fonctionne sur n'importe quel PC Windows.
+
+Ne copie le Garmin SDK que pour ton propre usage – ne partage pas une clé ou un dossier qui le contient.
+
 ## Fonctions
 
 - **Foto-Uploader** (Windows, fenêtre dédiée) :

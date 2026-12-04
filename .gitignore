@@ -21,3 +21,5 @@ packaging/icon.ico
 /stage/
 /output/
 *.spec
+# Copied Garmin SDK (portable mode) - never commit, Garmin license
+ConnectIQ/

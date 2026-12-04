@@ -212,6 +212,12 @@ T = {
                   "fr": "Java est introuvable."},
     "hint_image": {"en": "Problem with a picture: please replace it.", "de": "Problem mit einem Bild: bitte ersetzen.",
                    "es": "Problema con una foto: sustitúyela.", "fr": "Problème avec une photo : remplace-la."},
+    "port_no_sdk": {"en": "No installed Garmin SDK found on this PC to copy. Please complete the setup first.",
+                    "de": "Auf diesem PC wurde kein installiertes Garmin SDK zum Kopieren gefunden. Bitte zuerst die Einrichtung abschließen.",
+                    "es": "No se encontró ningún Garmin SDK instalado en este PC para copiar. Completa primero la configuración.",
+                    "fr": "Aucun Garmin SDK installé à copier n'a été trouvé sur ce PC. Termine d'abord la configuration."},
+    "port_failed": {"en": "Copying failed: {err}", "de": "Kopieren fehlgeschlagen: {err}",
+                    "es": "La copia falló: {err}", "fr": "La copie a échoué : {err}"},
     "details_below": {"en": "Details: see 'Show details'.", "de": "Einzelheiten: siehe „Details anzeigen“.",
                       "es": "Más información: ver «Mostrar detalles».", "fr": "Plus d'infos : voir « Afficher les détails »."},
 }

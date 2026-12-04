@@ -9,7 +9,7 @@
 
 Then: connect the watch via USB, drag pictures in, click **Send to watch**.
 
-Python and Java are included. `Foto-Uploader-portable.zip` is the same version without installation (unzip and start `Foto-Uploader.exe`).
+Python and Java are included. **USB stick:** `Foto-Uploader-portable.zip` is the same version without installation – unzip it onto a stick and start `Foto-Uploader.exe`. In Settings → Portable version you can copy the Garmin SDK onto the stick once, then it works on any Windows PC.
 
 ## Deutsch
 
@@ -20,6 +20,8 @@ Python and Java are included. `Foto-Uploader-portable.zip` is the same version w
 
 Danach: Uhr per USB anstecken, Bilder hineinziehen, **Auf die Uhr laden** klicken.
 
+**USB-Stick:** `Foto-Uploader-portable.zip` auf einen Stick entpacken und `Foto-Uploader.exe` starten. Unter Einstellungen → Portable Version lässt sich das Garmin SDK einmal auf den Stick kopieren.
+
 ## Español
 
 1. Descarga **Foto-Uploader-Setup.exe** (abajo, en “Assets”) y ábrelo.
@@ -29,6 +31,8 @@ Danach: Uhr per USB anstecken, Bilder hineinziehen, **Auf die Uhr laden** klicke
 
 Después: conecta el reloj por USB, arrastra las fotos y pulsa **Enviar al reloj**.
 
+**Memoria USB:** descomprime `Foto-Uploader-portable.zip` en una memoria e inicia `Foto-Uploader.exe`. En Ajustes → Versión portátil puedes copiar una vez el Garmin SDK a la memoria.
+
 ## Français
 
 1. Télécharge **Foto-Uploader-Setup.exe** (en bas, dans « Assets ») et ouvre-le.
@@ -37,3 +41,5 @@ Después: conecta el reloj por USB, arrastra las fotos y pulsa **Enviar al reloj
 4. Au premier lancement, un assistant te guide dans la configuration initiale du Garmin Connect IQ SDK gratuit (environ 10 minutes, compte Garmin nécessaire).
 
 Ensuite : branche la montre en USB, glisse les photos et clique sur **Envoyer sur la montre**.
+
+**Clé USB :** décompresse `Foto-Uploader-portable.zip` sur une clé et lance `Foto-Uploader.exe`. Dans Réglages → Version portable, tu peux copier une fois le Garmin SDK sur la clé.

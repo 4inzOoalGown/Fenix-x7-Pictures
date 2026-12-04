@@ -269,6 +269,14 @@
         </label>
       </div>
       <p class="muted small" style="margin:12px 0 0" data-i18n="s_note"></p>
+      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line)">
+        <b data-i18n="port_title"></b>
+        <p class="muted small" style="margin:4px 0 10px" data-i18n="port_text"></p>
+        <div class="row">
+          <button id="portableBtn" data-i18n="port_btn"></button>
+          <span class="small" id="portableState"></span>
+        </div>
+      </div>
     </details>
   </section>
 
@@ -347,6 +355,12 @@
 "use strict";
 const I18N = {
   en: {
+    port_title: "Portable version (USB stick)",
+    port_text: "Copy this program folder to a USB stick and start Foto-Uploader.exe on any Windows PC – your pictures, settings and developer key are kept on the stick. To make it work on PCs without the Garmin setup, copy the Garmin SDK into the program folder once (about 300–700 MB).",
+    port_btn: "Copy Garmin SDK into the program folder",
+    port_copying: "Copying … {done} of {total} MB",
+    port_ready: "The Garmin SDK is in the program folder – this folder works on any Windows PC.",
+    port_need_sdk: "Finish the Garmin setup first.",
     help: "Help",
     searching: "Looking for the watch …", refresh: "search again", refresh_title: "Search now",
     setup_title: "One-time setup: install the Garmin tool",
@@ -392,6 +406,12 @@ const I18N = {
     reconnected: "Connected again", offline: "No connection to the Foto-Uploader – is the program still running?"
   },
   de: {
+    port_title: "Portable Version (USB-Stick)",
+    port_text: "Kopiere diesen Programmordner auf einen USB-Stick und starte Foto-Uploader.exe an jedem Windows-PC – deine Bilder, Einstellungen und der Developer Key bleiben auf dem Stick. Damit es auch an PCs ohne Garmin-Einrichtung funktioniert, kopiere einmal das Garmin SDK in den Programmordner (ca. 300–700 MB).",
+    port_btn: "Garmin SDK in den Programmordner kopieren",
+    port_copying: "Kopiere … {done} von {total} MB",
+    port_ready: "Das Garmin SDK liegt im Programmordner – dieser Ordner funktioniert an jedem Windows-PC.",
+    port_need_sdk: "Erst die Garmin-Einrichtung abschließen.",
     help: "Hilfe",
     searching: "Suche Uhr …", refresh: "neu suchen", refresh_title: "Jetzt neu suchen",
     setup_title: "Einmalige Einrichtung: Garmin-Werkzeug installieren",
@@ -437,6 +457,12 @@ const I18N = {
     reconnected: "Wieder verbunden", offline: "Keine Verbindung zum Foto-Uploader – läuft das Programm noch?"
   },
   es: {
+    port_title: "Versión portátil (memoria USB)",
+    port_text: "Copia esta carpeta del programa a una memoria USB e inicia Foto-Uploader.exe en cualquier PC con Windows: tus fotos, ajustes y la clave de desarrollador se quedan en la memoria. Para que funcione en PC sin la configuración de Garmin, copia una vez el Garmin SDK a la carpeta del programa (unos 300–700 MB).",
+    port_btn: "Copiar el Garmin SDK a la carpeta del programa",
+    port_copying: "Copiando … {done} de {total} MB",
+    port_ready: "El Garmin SDK está en la carpeta del programa: esta carpeta funciona en cualquier PC con Windows.",
+    port_need_sdk: "Completa primero la configuración de Garmin.",
     help: "Ayuda",
     searching: "Buscando el reloj …", refresh: "buscar de nuevo", refresh_title: "Buscar ahora",
     setup_title: "Configuración inicial: instalar la herramienta de Garmin",
@@ -482,6 +508,12 @@ const I18N = {
     reconnected: "Conectado de nuevo", offline: "Sin conexión con el Foto-Uploader: ¿sigue abierto el programa?"
   },
   fr: {
+    port_title: "Version portable (clé USB)",
+    port_text: "Copie ce dossier du programme sur une clé USB et lance Foto-Uploader.exe sur n'importe quel PC Windows – tes photos, réglages et la clé développeur restent sur la clé. Pour que cela fonctionne sur des PC sans configuration Garmin, copie une fois le Garmin SDK dans le dossier du programme (environ 300–700 Mo).",
+    port_btn: "Copier le Garmin SDK dans le dossier du programme",
+    port_copying: "Copie … {done} sur {total} Mo",
+    port_ready: "Le Garmin SDK est dans le dossier du programme – ce dossier fonctionne sur n'importe quel PC Windows.",
+    port_need_sdk: "Termine d'abord la configuration Garmin.",
     help: "Aide",
     searching: "Recherche de la montre …", refresh: "rechercher", refresh_title: "Rechercher maintenant",
     setup_title: "Configuration initiale : installer l'outil Garmin",
@@ -1056,6 +1088,22 @@ function renderJob() {
   lastPhase = j.phase;
 }
 
+function renderPortable() {
+  const p = status.portable || {};
+  const btn = $("portableBtn"), st = $("portableState");
+  const mb = (n) => Math.round(n / 1048576);
+  btn.classList.toggle("hidden", !!p.ready && p.state !== "copying");
+  btn.disabled = p.state === "copying" || !setupOk || busy();
+  st.className = "small";
+  if (p.state === "copying") st.textContent = t("port_copying", { done: mb(p.done || 0), total: mb(p.total || 0) });
+  else if (p.state === "error") { st.textContent = p.error || ""; st.className = "small"; st.style.color = "var(--err)"; return; }
+  else if (p.ready) st.textContent = t("port_ready");
+  else if (!setupOk) st.textContent = t("port_need_sdk");
+  else st.textContent = "";
+  st.style.color = p.ready ? "var(--ok)" : "";
+}
+$("portableBtn").onclick = () => post("/api/portable").then(poll).catch(e => toast(e.message));
+
 function updateButtons() {
   const b = busy();
   const n = Math.min(photos.length, maxPhotos);
@@ -1087,11 +1135,11 @@ async function poll() {
   try {
     status = await api("/api/status?since=" + jobLines);
     if (offline) { offline = false; toast(t("reconnected"), 1500); }
-    renderWatch(); renderJob(); updateButtons();
+    renderWatch(); renderJob(); updateButtons(); renderPortable();
   } catch (e) {
     if (!offline) { offline = true; toast(t("offline"), 10000); }
   }
-  pollTimer = setTimeout(poll, busy() ? 800 : 2000);
+  pollTimer = setTimeout(poll, busy() || (status.portable && status.portable.state === "copying") ? 800 : 2000);
 }
 
 $("helpLink").onclick = () => post("/api/openurl", { url: "https://github.com/giudicea/fenix-x7-pictures/discussions" })

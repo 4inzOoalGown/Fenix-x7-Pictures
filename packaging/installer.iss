@@ -69,6 +69,7 @@ Type: filesandordirs; Name: "{app}\jre"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\.uploader"
+Type: filesandordirs; Name: "{app}\ConnectIQ"
 Type: filesandordirs; Name: "{app}\resources\photos"
 Type: filesandordirs; Name: "{app}\vorschau"
 Type: filesandordirs; Name: "{app}\bin"
