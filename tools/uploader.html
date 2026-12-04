@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto-Uploader · Photo Gallery</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #677085; --line: #e2e5eb;
+    --accent: #0a7c86; --accent-ink: #fff; --ok: #1a7f37; --warn: #9a6700; --err: #c62828;
+    --ok-bg: #e7f5ec; --warn-bg: #fff6dd; --err-bg: #fdecec; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --card: #1d2129; --ink: #e8ebf1; --muted: #9aa3b5; --line: #2d333f;
+      --accent: #3bb8c3; --accent-ink: #0b1d20; --ok: #5cc97b; --warn: #e5b94e; --err: #ff7b7b;
+      --ok-bg: #16301f; --warn-bg: #3a3017; --err-bg: #3b1c1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+           padding: 18px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  main { max-width: 1080px; margin: 0 auto; padding: 22px 28px 60px; display: grid; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; font-weight: 650; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+          font-size: 14px; font-weight: 550; border: 1px solid var(--line); background: var(--bg); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .pill.ok { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+  .pill.ok .dot { background: var(--ok); }
+  .pill.warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
+  .pill.warn .dot { background: var(--warn); }
+
+  button { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: var(--card);
+           color: var(--ink); padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+                   font-weight: 650; padding: 12px 22px; font-size: 16px; }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 6px; }
+  button.danger:hover:not(:disabled) { border-color: var(--err); color: var(--err); }
+
+  .banner { border-radius: 10px; padding: 12px 14px; }
+  .banner.warn { background: var(--warn-bg); color: var(--ink); }
+  .banner.err { background: var(--err-bg); color: var(--ink); }
+  .banner.ok { background: var(--ok-bg); color: var(--ink); }
+  .banner b { display: block; margin-bottom: 2px; }
+  .banner pre { white-space: pre-wrap; margin: 6px 0 0; font: 13px/1.45 Consolas, ui-monospace, monospace; }
+
+  .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .checklist li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; }
+  .checklist .i { font-weight: 700; }
+  .checklist .i.ok { color: var(--ok); } .checklist .i.no { color: var(--err); }
+  .checklist pre { grid-column: 2; white-space: pre-wrap; margin: 2px 0 6px; font: 13px/1.4 Consolas, ui-monospace, monospace;
+                   background: var(--bg); padding: 8px 10px; border-radius: 8px; }
+
+  #drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 26px; text-align: center;
+          cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop:hover, #drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  #drop .big { font-size: 17px; font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 16px; }
+  .ph { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+        overflow: hidden; cursor: grab; user-select: none; }
+  .ph.dragging { opacity: .35; }
+  .ph.target { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .ph.extra { opacity: .45; }
+  .ph .img { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: #000; overflow: hidden; }
+  .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .ph .num { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff;
+             font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .ph .del { position: absolute; top: 5px; right: 5px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+             background: rgba(0,0,0,.65); color: #fff; border: none; font-size: 16px; line-height: 1; }
+  .ph .del:hover { background: var(--err); }
+  .ph .meta { padding: 7px 9px; font-size: 12.5px; }
+  .ph .meta .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+  .ph .meta .d { color: var(--muted); }
+  .ph .meta .d.warn { color: var(--warn); }
+  .ph .moves { position: absolute; bottom: 52px; right: 5px; display: none; gap: 4px; }
+  .ph:hover .moves { display: flex; }
+  .ph .moves button { padding: 2px 8px; font-size: 13px; background: rgba(0,0,0,.65); color: #fff; border: none; }
+  .ph.uploading .img { background: var(--bg); color: var(--muted); font-size: 13px; }
+
+  .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 20px; }
+  .settings label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  select, input[type=number] { width: 100%; min-width: 0; font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line);
+                               background: var(--card); color: var(--ink); }
+  details > summary { cursor: pointer; font-weight: 650; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸ "; color: var(--muted); }
+  details[open] > summary::before { content: "▾ "; }
+
+  .action { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .progress { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .progress.indet > div { width: 35%; animation: slide 1.3s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .steps span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+  .steps span.now { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .steps span.done { color: var(--ok); }
+  #log { max-height: 280px; overflow: auto; background: #0f1218; color: #cfd6e3; border-radius: 8px;
+         padding: 10px 12px; font: 12.5px/1.45 Consolas, ui-monospace, monospace; white-space: pre-wrap; margin: 8px 0 0; }
+  #preview img { max-width: 100%; border-radius: 10px; margin-top: 10px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: 90vw; z-index: 10; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Foto-Uploader</h1>
+    <div class="sub">Photo Gallery für <span id="modelName">Garmin Fenix 7X</span></div>
+  </div>
+  <div class="spacer"></div>
+  <span id="watch" class="pill"><span class="dot"></span><span id="watchText">Suche Uhr …</span></span>
+  <button class="link small" id="watchRefresh" title="Jetzt neu suchen">neu suchen</button>
+</header>
+
+<main>
+  <div id="setup" class="card hidden">
+    <h2>Einmalige Einrichtung fehlt noch</h2>
+    <ul class="checklist" id="checklist"></ul>
+    <div class="row" style="margin-top:10px">
+      <button id="recheck">Nochmal prüfen</button>
+      <span class="muted small">Ausführliche Anleitung: README_DE.txt, Abschnitt 1</span>
+    </div>
+  </div>
+
+  <div id="mismatch" class="banner warn hidden"></div>
+
+  <section class="card">
+    <div class="row">
+      <h2 style="margin:0">Bilder <span class="muted" id="count"></span></h2>
+      <div class="spacer"></div>
+      <button class="link small" id="openPhotos">Ordner öffnen</button>
+      <button class="danger small" id="clearAll">Alle entfernen</button>
+    </div>
+    <div id="drop" style="margin-top:12px" tabindex="0">
+      <div class="big">Bilder hierher ziehen</div>
+      <div class="muted small">oder klicken zum Auswählen · JPG, PNG, WEBP, HEIC</div>
+      <input type="file" id="file" accept="image/*,.heic,.heif" multiple hidden>
+    </div>
+    <div id="overMax" class="banner warn hidden" style="margin-top:12px"></div>
+    <div class="grid" id="grid"></div>
+    <p class="muted small" id="hint" style="margin:12px 0 0">Reihenfolge ändern: Bild mit der Maus an eine andere Stelle ziehen.</p>
+  </section>
+
+  <section class="card">
+    <details id="settingsBox">
+      <summary>Einstellungen</summary>
+      <div class="settings" style="margin-top:14px">
+        <label>Uhrmodell
+          <select data-k="geraet">
+            <option value="fenix7x">Fenix 7X / 7X Solar (280 px)</option>
+            <option value="fenix7">Fenix 7 / 7 Solar (260 px)</option>
+          </select>
+        </label>
+        <label>Zoom auf der Uhr
+          <select data-k="zoomPreset">
+            <option value="4">bis 4× (schärfste Details, größte App)</option>
+            <option value="3">bis 3×</option>
+            <option value="2">bis 2× (schneller)</option>
+            <option value="off">kein Zoom (am schnellsten, sehr kleine App)</option>
+            <option value="custom" disabled>eigene Stufen (aus einstellungen.ini)</option>
+          </select>
+        </label>
+        <label>Bildgröße auf dem runden Display
+          <select data-k="anpassung">
+            <option value="kreis">ganzes Bild sichtbar</option>
+            <option value="mittel">größer, Ecken leicht abgeschnitten</option>
+            <option value="voll">maximal groß, Ecken abgeschnitten</option>
+          </select>
+        </label>
+        <label>Höchstzahl Bilder
+          <input type="number" data-k="max_bilder" min="1" max="99">
+        </label>
+        <label>Diashow: Sekunden pro Bild
+          <input type="number" data-k="diashow_sekunden" min="2" max="600">
+        </label>
+        <label>Bildname beim Start anzeigen
+          <select data-k="info_beim_start"><option value="nein">nein</option><option value="ja">ja</option></select>
+        </label>
+      </div>
+      <p class="muted small" style="margin:12px 0 0">Wird sofort gespeichert. Weitere Optionen (Farben, Schärfen …) stehen in einstellungen.ini.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="action">
+      <button class="primary" id="go">Auf die Uhr laden</button>
+      <button id="buildOnly">Nur App erstellen</button>
+      <button id="cancel" class="danger hidden">Abbrechen</button>
+      <span class="muted small" id="goHint"></span>
+    </div>
+    <div id="jobBox" class="hidden" style="margin-top:16px">
+      <div class="steps" id="steps"></div>
+      <div class="progress" id="bar"><div></div></div>
+      <div id="jobMsg" style="margin-top:12px"></div>
+      <details style="margin-top:10px" id="logBox">
+        <summary class="small">Details anzeigen</summary>
+        <pre id="log"></pre>
+      </details>
+    </div>
+    <div id="preview" class="hidden">
+      <div class="muted small" style="margin-top:14px">So sehen die Bilder auf dem runden Display aus:</div>
+      <img id="previewImg" alt="Vorschau auf dem Uhrendisplay">
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, opts);
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok || data.ok === false) throw new Error(data.error || ("Fehler " + r.status));
+  return data;
+};
+const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify(body || {}) });
+let toastTimer;
+function toast(text, ms = 4500) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = text; t.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
+}
+const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.round(n / 1024) + " KB";
+
+// ------------------------------------------------------------------ Zustand
+let photos = [], maxPhotos = 15, uploading = 0, settings = {}, status = {}, jobLines = 0, lastPhase = null;
+const MODEL_NAMES = { fenix7x: "Garmin Fenix 7X", fenix7: "Garmin Fenix 7" };
+const busy = () => status.job && !["done", "error", "cancelled"].includes(status.job.phase);
+
+// ------------------------------------------------------------------ Bilder
+async function loadPhotos() {
+  const d = await api("/api/photos");
+  photos = d.photos; maxPhotos = d.max;
+  renderPhotos();
+}
+
+function renderPhotos() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  photos.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "ph" + (i >= maxPhotos ? " extra" : "");
+    el.draggable = true;
+    el.dataset.name = p.name;
+    const small = p.dims && Math.max(p.dims[0], p.dims[1]) < 1100;
+    el.innerHTML = `
+      <div class="img"><img loading="lazy" alt=""></div>
+      <span class="num">${i + 1}</span>
+      <button class="del" title="Entfernen">×</button>
+      <div class="moves"><button data-m="-1" title="nach vorne">◀</button><button data-m="1" title="nach hinten">▶</button></div>
+      <div class="meta"><div class="n"></div><div class="d"></div></div>`;
+    el.querySelector("img").src = "/api/thumb?name=" + encodeURIComponent(p.name) + "&v=" + p.v;
+    el.querySelector(".n").textContent = p.label;
+    el.querySelector(".n").title = p.label;
+    const d = el.querySelector(".d");
+    d.textContent = (p.dims ? p.dims[0] + " × " + p.dims[1] + " · " : "") + kb(p.size);
+    if (small) { d.classList.add("warn"); d.title = "Für scharfen 4×-Zoom sollte ein Bild mindestens ca. 1200 Pixel groß sein."; d.textContent += " · klein"; }
+    el.querySelector(".del").onclick = (e) => { e.stopPropagation(); removePhoto(p.name); };
+    el.querySelectorAll(".moves button").forEach(b => b.onclick = (e) => { e.stopPropagation(); move(i, i + Number(b.dataset.m)); });
+    addDragHandlers(el);
+    grid.appendChild(el);
+  });
+  for (let i = 0; i < uploading; i++) {
+    const el = document.createElement("div");
+    el.className = "ph uploading";
+    el.innerHTML = '<div class="img">wird hinzugefügt …</div><div class="meta"><div class="n">&nbsp;</div><div class="d">&nbsp;</div></div>';
+    grid.appendChild(el);
+  }
+  const n = photos.length;
+  $("count").textContent = n ? `(${Math.min(n, maxPhotos)} von höchstens ${maxPhotos})` : "";
+  $("hint").classList.toggle("hidden", n < 2);
+  $("clearAll").disabled = n === 0;
+  const over = $("overMax");
+  if (n > maxPhotos) {
+    over.innerHTML = `<b>${n - maxPhotos} Bild(er) zu viel</b>Es kommen nur die ersten ${maxPhotos} auf die Uhr (die blassen am Ende nicht). Bilder entfernen oder unter „Einstellungen“ die Höchstzahl erhöhen – mehr Bilder machen die App größer.`;
+    over.classList.remove("hidden");
+  } else over.classList.add("hidden");
+  updateButtons();
+}
+
+let dragName = null;
+function addDragHandlers(el) {
+  el.addEventListener("dragstart", (e) => { dragName = el.dataset.name; el.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/x-photo", dragName); });
+  el.addEventListener("dragend", () => { dragName = null; el.classList.remove("dragging"); document.querySelectorAll(".ph.target").forEach(x => x.classList.remove("target")); });
+  el.addEventListener("dragover", (e) => { if (!dragName) return; e.preventDefault(); el.classList.add("target"); });
+  el.addEventListener("dragleave", () => el.classList.remove("target"));
+  el.addEventListener("drop", (e) => {
+    if (!dragName) return;
+    e.preventDefault(); e.stopPropagation();
+    el.classList.remove("target");
+    const from = photos.findIndex(p => p.name === dragName), to = photos.findIndex(p => p.name === el.dataset.name);
+    move(from, to);
+  });
+}
+
+async function move(from, to) {
+  if (to < 0 || to >= photos.length || from === to || from < 0) return;
+  const order = photos.map(p => p.name);
+  const [x] = order.splice(from, 1);
+  order.splice(to, 0, x);
+  try { await post("/api/order", { order }); } catch (e) { toast(e.message); }
+  loadPhotos();
+}
+
+async function removePhoto(name) {
+  try { await post("/api/delete", { names: [name] }); } catch (e) { toast(e.message); }
+  loadPhotos();
+}
+
+$("clearAll").onclick = async () => {
+  if (!confirm("Alle Bilder aus der Liste entfernen?\n(Deine Originale an anderen Orten bleiben natürlich erhalten.)")) return;
+  try { await post("/api/delete", { all: true }); } catch (e) { toast(e.message); }
+  loadPhotos();
+};
+
+async function uploadFiles(files) {
+  files = Array.from(files).filter(f => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+  if (!files.length) { toast("Keine Bilder gefunden – bitte JPG, PNG, WEBP oder HEIC verwenden."); return; }
+  uploading += files.length; renderPhotos();
+  const errors = [];
+  for (const f of files) {
+    try { await api("/api/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f }); }
+    catch (e) { errors.push(e.message); }
+    uploading--;
+    await loadPhotos();
+  }
+  if (errors.length) toast(errors.join("  ·  "), 8000);
+}
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = (e) => { uploadFiles(e.target.files); e.target.value = ""; };
+// Bilder irgendwo auf die Seite fallen lassen
+document.addEventListener("dragover", (e) => { if (!dragName && e.dataTransfer.types.includes("Files")) { e.preventDefault(); drop.classList.add("over"); } });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) drop.classList.remove("over"); });
+document.addEventListener("drop", (e) => {
+  if (dragName || !e.dataTransfer.files.length) return;
+  e.preventDefault(); drop.classList.remove("over");
+  uploadFiles(e.dataTransfer.files);
+});
+$("openPhotos").onclick = () => post("/api/open", { what: "photos" }).catch(e => toast(e.message));
+
+// ------------------------------------------------------------------ Einstellungen
+function zoomPreset(s) {
+  if (s.zoom.trim().toLowerCase() === "nein") return "off";
+  const lv = s.zoom_stufen.replace(/;/g, ",").split(/[,\s]+/).filter(Boolean).map(x => parseFloat(x)).sort((a, b) => a - b).join(",");
+  return { "1.5,2,3,4": "4", "1.5,2,3": "3", "1.5,2": "2" }[lv] || "custom";
+}
+async function loadSettings() {
+  settings = await api("/api/settings");
+  document.querySelectorAll("[data-k]").forEach(el => {
+    const k = el.dataset.k;
+    el.value = k === "zoomPreset" ? zoomPreset(settings) : (settings[k] || "").trim();
+  });
+  $("modelName").textContent = MODEL_NAMES[settings.geraet.trim()] || settings.geraet;
+}
+document.querySelectorAll("[data-k]").forEach(el => el.addEventListener("change", async () => {
+  const k = el.dataset.k;
+  let change = {};
+  if (k === "zoomPreset") {
+    change = el.value === "off" ? { zoom: "nein" } :
+      { zoom: "ja", zoom_stufen: { "4": "1.5, 2, 3, 4", "3": "1.5, 2, 3", "2": "1.5, 2" }[el.value] };
+  } else change[k] = el.value;
+  try { await post("/api/settings", change); toast("Gespeichert", 1500); }
+  catch (e) { toast(e.message, 8000); }
+  await loadSettings(); await loadPhotos(); refreshCheck();
+}));
+
+// ------------------------------------------------------------------ Voraussetzungen
+let setupOk = true;
+async function refreshCheck() {
+  try {
+    const c = await api("/api/check");
+    setupOk = c.ok;
+    const ul = $("checklist");
+    ul.innerHTML = "";
+    c.items.forEach(it => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="i ${it.ok ? "ok" : "no"}">${it.ok ? "✓" : "✗"}</span><span></span>`;
+      li.lastChild.textContent = it.text;
+      if (!it.ok && it.help) { const pre = document.createElement("pre"); pre.textContent = it.help; li.appendChild(pre); }
+      ul.appendChild(li);
+    });
+    $("setup").classList.toggle("hidden", c.ok);
+  } catch (e) { /* Server neu gestartet? */ }
+  updateButtons();
+}
+$("recheck").onclick = refreshCheck;
+
+// ------------------------------------------------------------------ Uhr + Auftrag
+function renderWatch() {
+  const pill = $("watch"), txt = $("watchText");
+  const devs = status.devices || [];
+  pill.className = "pill";
+  if (devs.length === 1) {
+    const d = devs[0];
+    pill.classList.add(d.mismatch || d.unsupported ? "warn" : "ok");
+    txt.textContent = "Verbunden: " + d.name;
+  } else if (devs.length > 1) {
+    pill.classList.add("warn"); txt.textContent = devs.length + " Garmin-Geräte – bitte nur eins anschließen";
+  } else if (status.watch_error) {
+    txt.textContent = status.watch_error;
+  } else {
+    txt.textContent = status.checked ? "Uhr nicht verbunden – per USB anstecken" : "Suche Uhr …";
+  }
+  const mm = $("mismatch");
+  const d = devs.length === 1 ? devs[0] : null;
+  if (d && d.mismatch) {
+    mm.innerHTML = `<b>Anderes Uhrmodell erkannt</b>Angeschlossen ist „${escapeHtml(d.name)}“, eingestellt ist aber ${MODEL_NAMES[status.configured]}. <button id="fixModel" style="margin-left:8px">Auf ${MODEL_NAMES[d.model]} umstellen</button>`;
+    mm.classList.remove("hidden");
+    $("fixModel").onclick = async () => { try { await post("/api/settings", { geraet: d.model }); toast("Uhrmodell umgestellt"); } catch (e) { toast(e.message); } loadSettings(); refreshCheck(); };
+  } else if (d && d.unsupported) {
+    mm.innerHTML = `<b>Dieses Modell wird nicht unterstützt</b>„${escapeHtml(d.name)}“ – die App ist nur für Fenix 7 und Fenix 7X (nicht 7S / 7 Pro) gebaut.`;
+    mm.classList.remove("hidden");
+  } else mm.classList.add("hidden");
+}
+const escapeHtml = (s) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const PHASES = [["build", "App erstellen"], ["wait_watch", "Uhr anstecken"], ["install", "Auf die Uhr kopieren"]];
+function renderJob() {
+  const j = status.job;
+  const box = $("jobBox");
+  if (!j) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const order = PHASES.map(p => p[0]);
+  const ended = ["done", "error", "cancelled"].includes(j.phase);
+  const cur = order.indexOf(j.phase);
+  $("steps").innerHTML = PHASES.filter(p => j.install || p[0] === "build").map(([k, label], i) => {
+    let cls = "";
+    if (k === j.phase) cls = "now";
+    else if ((j.phase === "done") || (cur > i)) cls = "done";
+    if (k === "build" && j.skipped_build) label = "App unverändert ✓";
+    else if (cls === "done") label += " ✓";
+    return `<span class="${cls}">${label}</span>`;
+  }).join("");
+
+  const bar = $("bar");
+  bar.classList.toggle("indet", !ended && j.phase !== "build");
+  let pct = 0;
+  if (j.phase === "build") pct = Math.max(3, (j.step - 1) / j.total * 100 + (j.step === 7 ? 8 : 0));
+  if (ended) pct = 100;
+  bar.firstElementChild.style.width = pct + "%";
+  bar.classList.toggle("hidden", j.phase === "error" || j.phase === "cancelled");
+
+  const msg = $("jobMsg");
+  const mins = Math.floor(j.elapsed / 60), secs = j.elapsed % 60;
+  const t = mins ? `${mins} min ${secs} s` : `${secs} s`;
+  if (j.phase === "build") {
+    msg.innerHTML = `<b>${escapeHtml(j.step_text || "App wird erstellt")}</b> <span class="muted small">(Schritt ${j.step || 1} von ${j.total} · ${t})</span>` +
+      (j.step === 7 ? `<div class="muted small">Das Kompilieren mit Zoom kann ein paar Minuten dauern.</div>` : "");
+  } else if (j.phase === "wait_watch") {
+    msg.innerHTML = `<div class="banner warn"><b>Die App ist fertig – jetzt die Uhr per USB anstecken.</b>Sobald sie erkannt wird, geht es automatisch weiter. Garmin Express bitte schließen.</div>`;
+  } else if (j.phase === "install") {
+    msg.innerHTML = `<b>Kopiere auf die Uhr …</b> <span class="muted small">Bitte das Kabel nicht trennen.</span>`;
+  } else if (j.phase === "done") {
+    msg.innerHTML = j.install
+      ? `<div class="banner ok"><b>${escapeHtml(j.message)}</b>Jetzt das Kabel trennen. Die Uhr installiert die App dabei automatisch (ein paar Sekunden). Dann START drücken und „Photo Gallery“ öffnen.</div>`
+      : `<div class="banner ok"><b>${escapeHtml(j.message)}</b>Zum Übertragen die Uhr anstecken und „Auf die Uhr laden“ klicken.</div>`;
+  } else if (j.phase === "error") {
+    msg.innerHTML = `<div class="banner err"><b>Das hat nicht geklappt</b><pre></pre></div>`;
+    msg.querySelector("pre").textContent = j.message;
+  } else if (j.phase === "cancelled") {
+    msg.innerHTML = `<div class="banner warn"><b>Abgebrochen.</b></div>`;
+  } else msg.textContent = "Starte …";
+
+  if (j.lines.length) {
+    const log = $("log");
+    const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.textContent += j.lines.join("\n") + "\n";
+    jobLines = j.line_count;
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+  if (j.phase === "error" && lastPhase !== "error") $("logBox").open = true;
+  if (ended && lastPhase && !["done", "error", "cancelled"].includes(lastPhase)) { refreshPreview(); loadPhotos(); }
+  lastPhase = j.phase;
+}
+
+function refreshPreview() {
+  const show = status.preview;
+  $("preview").classList.toggle("hidden", !show);
+  if (show) $("previewImg").src = "/vorschau/00_uebersicht.png?t=" + Date.now();
+}
+
+function updateButtons() {
+  const b = busy();
+  const n = Math.min(photos.length, maxPhotos);
+  const devs = status.devices || [];
+  $("go").disabled = b || n === 0 || uploading > 0 || !setupOk;
+  $("buildOnly").disabled = b || n === 0 || uploading > 0 || !setupOk;
+  $("cancel").classList.toggle("hidden", !b);
+  $("drop").style.pointerEvents = b && status.job.phase === "build" ? "none" : "";
+  let hint = "";
+  if (!n) hint = "Zuerst Bilder hinzufügen.";
+  else if (!setupOk) hint = "Erst die Einrichtung oben abschließen.";
+  else if (!b && devs.length === 0) hint = "Uhr noch nicht angesteckt – du kannst trotzdem starten, das Kopieren wartet dann auf die Uhr.";
+  $("goHint").textContent = hint;
+}
+
+async function start(install, force = false) {
+  $("log").textContent = ""; jobLines = 0; lastPhase = null;
+  $("preview").classList.add("hidden");
+  try { await post("/api/start", { install, force }); } catch (e) { toast(e.message); }
+  poll();
+}
+$("go").onclick = (e) => start(true, e.shiftKey);
+$("buildOnly").onclick = () => start(false, true);
+$("cancel").onclick = () => post("/api/cancel").catch(() => {});
+$("watchRefresh").onclick = () => post("/api/watch/refresh").then(poll).catch(() => {});
+
+let pollTimer = null, offline = false;
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    status = await api("/api/status?since=" + jobLines);
+    if (offline) { offline = false; toast("Wieder verbunden", 1500); }
+    renderWatch(); renderJob(); updateButtons();
+  } catch (e) {
+    if (!offline) { offline = true; toast("Keine Verbindung zum Uploader – ist das schwarze Fenster noch offen?", 10000); }
+  }
+  pollTimer = setTimeout(poll, busy() ? 800 : 2000);
+}
+
+(async () => {
+  try { await loadSettings(); } catch (e) {}
+  await loadPhotos().catch(() => {});
+  await poll();
+  refreshCheck();
+  if (status.preview && !busy() && (!status.job || status.job.phase === "done")) refreshPreview();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,948 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Foto-Uploader fuer die Photo Gallery (Garmin Fenix 7 / 7X).
+
+Startet einen kleinen Webserver NUR auf diesem PC (127.0.0.1) und oeffnet die
+Bedienoberflaeche im Browser. Dort kann man:
+  - Bilder per Drag & Drop hinzufuegen, sortieren und entfernen
+  - sehen, ob die Uhr per USB angeschlossen ist
+  - mit einem Klick die App bauen (tools/build.py) und auf die Uhr kopieren
+    (tools/install_app.ps1)
+
+Wird von FOTO_UPLOADER.bat gestartet. Nur Python-Standardbibliothek plus
+Pillow (das braucht build.py ohnehin).
+
+Testhilfe (nicht fuer den normalen Gebrauch):
+  PG_TEST_WATCH_DIR=<ordner>  Ordner spielt die Uhr (statt USB/PowerShell);
+                              die App wird nach <ordner>/GARMIN/Apps kopiert.
+"""
+
+import sys
+
+if sys.version_info < (3, 8):
+    print("FEHLER: Python 3.8 oder neuer wird benoetigt.")
+    sys.exit(1)
+
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+import urllib.parse
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+except Exception:
+    pass
+
+TOOLS = Path(__file__).resolve().parent
+PROJECT = TOOLS.parent
+PHOTOS_DIR = PROJECT / "photos"
+PREVIEW_DIR = PROJECT / "vorschau"
+STATE_DIR = PROJECT / ".uploader"
+THUMB_DIR = STATE_DIR / "thumbs"
+LAST_BUILD = STATE_DIR / "letzter_build.json"
+SETTINGS_FILE = PROJECT / "einstellungen.ini"
+PRG_FILE = PROJECT / "bin" / "PhotoGallery.prg"
+BUILD_PY = TOOLS / "build.py"
+INSTALL_PS1 = TOOLS / "install_app.ps1"
+HTML_FILE = TOOLS / "uploader.html"
+
+DEFAULT_PORT = 8765
+MAX_UPLOAD = 200 * 1024 * 1024
+DIRECT_EXT = (".png", ".jpg", ".jpeg")
+CONVERT_EXT = (".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".heif")
+THUMB_SIZE = 320
+IS_WINDOWS = os.name == "nt"
+TEST_WATCH_DIR = os.environ.get("PG_TEST_WATCH_DIR", "").strip()
+
+# Einstellungen, die die Oberflaeche aendern darf (Schluessel in [galerie])
+EDITABLE = {
+    "geraet": r"^(fenix7x|fenix7)$",
+    "zoom": r"^(ja|nein)$",
+    "zoom_stufen": r"^[0-9.,; x]{1,40}$",
+    "anpassung": r"^(kreis|mittel|voll)$",
+    "max_bilder": r"^[0-9]{1,2}$",
+    "diashow_sekunden": r"^[0-9]{1,3}$",
+    "info_beim_start": r"^(ja|nein)$",
+}
+
+
+# ---------------------------------------------------------------------------
+# build.py als Modul laden (fuer Sortierung, Einstellungen, SDK-Suche)
+# ---------------------------------------------------------------------------
+def _load_build_module():
+    spec = importlib.util.spec_from_file_location("pg_build", str(BUILD_PY))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+build = _load_build_module()
+
+
+def log(text):
+    print("  " + text, flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Bilder im Ordner photos
+# ---------------------------------------------------------------------------
+_photos_lock = threading.RLock()
+PREFIX_RE = re.compile(r"^\d{1,3}_")
+
+
+def list_photos():
+    if not PHOTOS_DIR.is_dir():
+        return []
+    files = []
+    for p in PHOTOS_DIR.iterdir():
+        if p.is_file() and p.suffix.lower() in DIRECT_EXT and not p.name.startswith("."):
+            files.append(p)
+    files.sort(key=lambda p: build.natural_key(p.name))
+    return files
+
+
+def base_name(name):
+    """Dateiname ohne Reihenfolge-Praefix ('03_Urlaub.jpg' -> 'Urlaub.jpg')."""
+    return PREFIX_RE.sub("", name, count=1)
+
+
+def clean_filename(name):
+    name = Path(name.replace("\\", "/")).name
+    stem, ext = os.path.splitext(name)
+    out = []
+    for ch in stem:
+        if ch.isalnum() or ch in " -_.()":
+            out.append(ch)
+        else:
+            out.append("_")
+    stem = re.sub(r"\s+", " ", "".join(out)).strip(" .") or "Bild"
+    return stem[:60], ext.lower()
+
+
+def unique_target(name):
+    target = PHOTOS_DIR / name
+    stem, ext = os.path.splitext(name)
+    n = 2
+    while target.exists():
+        target = PHOTOS_DIR / "{}_{}{}".format(stem, n, ext)
+        n += 1
+    return target
+
+
+def renumber(order_names):
+    """Benennt die Bilder so um, dass die natuerliche Sortierung = gewuenschte Reihenfolge.
+
+    order_names: Liste der aktuellen Dateinamen in neuer Reihenfolge. Bilder, die
+    nicht in der Liste stehen, werden hinten angehaengt.
+    """
+    with _photos_lock:
+        current = list_photos()
+        by_name = {p.name: p for p in current}
+        ordered = [by_name[n] for n in order_names if n in by_name]
+        seen = {p.name for p in ordered}
+        ordered += [p for p in current if p.name not in seen]
+        width = 2 if len(ordered) < 100 else 3
+        plan = []
+        for i, p in enumerate(ordered, 1):
+            new = "{:0{w}d}_{}".format(i, base_name(p.name), w=width)
+            plan.append((p, new))
+        if all(p.name == new for p, new in plan):
+            return
+        # In zwei Schritten umbenennen, damit sich Namen nicht ueberschneiden
+        temps = []
+        for i, (p, new) in enumerate(plan):
+            tmp = PHOTOS_DIR / ".umbenennen_{:03d}{}".format(i, p.suffix.lower())
+            p.rename(tmp)
+            temps.append((tmp, new))
+        for tmp, new in temps:
+            target = PHOTOS_DIR / new
+            if target.exists():
+                stem, ext = os.path.splitext(new)
+                target = unique_target(stem + "_x" + ext)
+            tmp.rename(target)
+
+
+def save_upload(filename, data):
+    """Speichert ein hochgeladenes Bild in photos/ (am Ende der Liste)."""
+    stem, ext = clean_filename(filename)
+    if ext not in DIRECT_EXT + CONVERT_EXT:
+        raise ValueError("'{}' ist kein unterstuetztes Bild (PNG, JPG, WEBP, HEIC ...).".format(filename))
+    if not data:
+        raise ValueError("'{}' ist leer.".format(filename))
+    with _photos_lock:
+        PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+        # Vorhandene Bilder zuerst einheitlich nummerieren, damit das neue
+        # Bild sicher am Ende einsortiert wird.
+        renumber([p.name for p in list_photos()])
+        count = len(list_photos())
+        width = 2 if count + 1 < 100 else 3
+        prefix = "{:0{w}d}_".format(count + 1, w=width)
+        if ext in DIRECT_EXT:
+            target = unique_target(prefix + stem + ext)
+            # Kurz pruefen, ob Pillow das Bild lesen kann
+            image_check(data, filename)
+            target.write_bytes(data)
+        else:
+            target = unique_target(prefix + stem + ".jpg")
+            convert_to_jpg(data, ext, filename, target)
+        renumber([p.name for p in list_photos()])
+        return target.name
+
+
+def _pil():
+    build.ensure_package("PIL", "Pillow")
+    from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = build.MAX_SOURCE_PIXELS
+    return Image, ImageOps
+
+
+def image_check(data, filename):
+    Image, _ = _pil()
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im.verify()
+    except Exception:
+        raise ValueError("'{}' ist beschaedigt oder kein gueltiges Bild.".format(filename))
+
+
+def convert_to_jpg(data, ext, filename, target):
+    Image, ImageOps = _pil()
+    if ext in (".heic", ".heif"):
+        try:
+            heif = build.ensure_package("pillow_heif", "pillow-heif")
+            heif.register_heif_opener()
+        except Exception:
+            raise ValueError("HEIC-Bilder (iPhone) brauchen das Paket 'pillow-heif', das nicht "
+                             "installiert werden konnte. Bitte das Bild als JPG speichern.")
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        im = ImageOps.exif_transpose(im)
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            bg = Image.new("RGB", im.size, (0, 0, 0))
+            bg.paste(im, mask=im.split()[-1])
+            im = bg
+        else:
+            im = im.convert("RGB")
+        im.save(str(target), "JPEG", quality=95)
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("'{}' konnte nicht gelesen werden (beschaedigt oder unbekanntes Format)."
+                         .format(filename))
+
+
+def thumbnail(name):
+    p = PHOTOS_DIR / name
+    if p.parent != PHOTOS_DIR or not p.is_file():
+        return None
+    st = p.stat()
+    key = hashlib.sha1("{}|{}|{}".format(base_name(name), st.st_size, st.st_mtime_ns)
+                       .encode("utf-8")).hexdigest()[:16]
+    THUMB_DIR.mkdir(parents=True, exist_ok=True)
+    t = THUMB_DIR / (key + ".jpg")
+    if not t.is_file():
+        Image, ImageOps = _pil()
+        try:
+            with Image.open(str(p)) as im:
+                im.draft("RGB", (THUMB_SIZE * 2, THUMB_SIZE * 2))
+                im = ImageOps.exif_transpose(im)
+                im = im.convert("RGB")
+                im.thumbnail((THUMB_SIZE, THUMB_SIZE))
+                im.save(str(t), "JPEG", quality=82)
+        except Exception:
+            return None
+    return t.read_bytes()
+
+
+def photo_info():
+    files = list_photos()
+    out = []
+    for p in files:
+        st = p.stat()
+        dims = None
+        try:
+            Image, _ = _pil()
+            with Image.open(str(p)) as im:
+                w, h = im.size
+                try:
+                    o = im.getexif().get(0x0112, 1)
+                    if o in (5, 6, 7, 8):
+                        w, h = h, w
+                except Exception:
+                    pass
+                dims = [w, h]
+        except Exception:
+            pass
+        out.append({"name": p.name, "label": os.path.splitext(base_name(p.name))[0],
+                    "size": st.st_size, "dims": dims, "v": int(st.st_mtime)})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# einstellungen.ini lesen / aendern (Kommentare bleiben erhalten)
+# ---------------------------------------------------------------------------
+def read_settings_raw():
+    raw = dict(build.DEFAULTS)
+    if SETTINGS_FILE.is_file():
+        section = None
+        for line in SETTINGS_FILE.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            s = line.strip()
+            m = re.match(r"^\[(.+)\]$", s)
+            if m:
+                section = m.group(1).strip().lower()
+                continue
+            if section != "galerie" or not s or s[0] in ";#":
+                continue
+            m = re.match(r"^([A-Za-z_]+)\s*=\s*(.*?)\s*(?:[;#].*)?$", s)
+            if m and m.group(1).lower() in raw:
+                raw[m.group(1).lower()] = m.group(2)
+    return {k: raw[k] for k in EDITABLE}
+
+
+def write_settings(changes):
+    clean = {}
+    for k, v in changes.items():
+        if k not in EDITABLE:
+            raise ValueError("Unbekannte Einstellung: {}".format(k))
+        v = str(v).strip()
+        if not re.match(EDITABLE[k], v):
+            raise ValueError("Ungueltiger Wert fuer {}: {}".format(k, v))
+        clean[k] = v
+    text = SETTINGS_FILE.read_bytes().decode("utf-8-sig") if SETTINGS_FILE.is_file() else "[galerie]\r\n"
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    section, done, last_galerie = None, set(), None
+    for i, line in enumerate(lines):
+        s = line.strip()
+        m = re.match(r"^\[(.+)\]$", s)
+        if m:
+            section = m.group(1).strip().lower()
+            if section == "galerie":
+                last_galerie = i
+            continue
+        if section != "galerie":
+            continue
+        last_galerie = i
+        m = re.match(r"^(\s*)([A-Za-z_]+)(\s*=\s*)", line)
+        if m and m.group(2).lower() in clean and not s.startswith((";", "#")):
+            key = m.group(2).lower()
+            lines[i] = m.group(1) + m.group(2) + m.group(3) + clean[key]
+            done.add(key)
+    missing = [k for k in clean if k not in done]
+    if missing:
+        if last_galerie is None:
+            lines += ["", "[galerie]"]
+            last_galerie = len(lines) - 1
+        for k in reversed(missing):
+            lines.insert(last_galerie + 1, "{} = {}".format(k, clean[k]))
+    # Pruefen, ob build.py die Datei noch akzeptiert, bevor sie gespeichert wird
+    new_text = nl.join(lines) + nl
+    backup = SETTINGS_FILE.read_bytes() if SETTINGS_FILE.is_file() else None
+    SETTINGS_FILE.write_text(new_text, encoding="utf-8", newline="")
+    try:
+        build.load_settings()
+    except build.BuildError as e:
+        if backup is not None:
+            SETTINGS_FILE.write_bytes(backup)
+        raise ValueError(str(e))
+
+
+# ---------------------------------------------------------------------------
+# Voraussetzungen (Python, Pillow, SDK, Geraeteprofil, Java)
+# ---------------------------------------------------------------------------
+def check_setup():
+    items = []
+    try:
+        settings = build.load_settings()
+        build.DEVICE_ID = settings["geraet"]
+        build.DEVICE_NAME = build.DEVICES[build.DEVICE_ID]["name"]
+        items.append({"id": "settings", "ok": True, "text": "einstellungen.ini ist in Ordnung"})
+    except build.BuildError as e:
+        return {"ok": False, "items": [{"id": "settings", "ok": False,
+                                        "text": "einstellungen.ini ist fehlerhaft", "help": str(e)}]}
+    try:
+        import PIL  # noqa: F401
+        items.append({"id": "pillow", "ok": True, "text": "Python + Pillow"})
+    except ImportError:
+        items.append({"id": "pillow", "ok": True, "text": "Python (Pillow wird beim ersten Bild installiert)"})
+    try:
+        monkeyc = build.find_monkeyc(settings)
+    except build.BuildError:
+        monkeyc = None
+    items.append({"id": "sdk", "ok": monkeyc is not None,
+                  "text": "Garmin Connect IQ SDK" + (" gefunden" if monkeyc else " fehlt"),
+                  "help": None if monkeyc else build.SDK_HELP})
+    dev = build.find_device_dir()
+    items.append({"id": "device", "ok": dev is not None,
+                  "text": "Geraeteprofil '{}'".format(build.DEVICE_ID) + (" installiert" if dev else " fehlt"),
+                  "help": None if dev else
+                  "SDK Manager starten -> 'Devices' -> '{}' suchen -> herunterladen."
+                  .format(build.DEVICE_NAME.replace("Fenix", "fenix"))})
+    java = shutil.which("java") or os.environ.get("JAVA_HOME")
+    items.append({"id": "java", "ok": bool(java),
+                  "text": "Java" + (" gefunden" if java else " nicht gefunden"),
+                  "help": None if java else
+                  "Java installieren, z. B. Eclipse Temurin von https://adoptium.net/ "
+                  "(beim Installieren 'Add to PATH' und 'Set JAVA_HOME' anhaken), danach den "
+                  "Foto-Uploader neu starten."})
+    return {"ok": all(i["ok"] for i in items), "items": items,
+            "device": build.DEVICE_ID, "device_name": build.DEVICE_NAME}
+
+
+# ---------------------------------------------------------------------------
+# Uhr erkennen
+# ---------------------------------------------------------------------------
+def guess_model(name):
+    n = name.lower()
+    if re.search(r"f.nix\s*7\s*x", n):
+        return None if "pro" in n else "fenix7x"
+    if re.search(r"f.nix\s*7\s*s", n) or "pro" in n:
+        return None
+    if re.search(r"f.nix\s*7", n):
+        return "fenix7"
+    return None
+
+
+def detect_watch():
+    """Gibt {'devices': [{'name', 'kind'}], 'error': ...} zurueck."""
+    if TEST_WATCH_DIR:
+        d = Path(TEST_WATCH_DIR)
+        if (d / "GARMIN" / "Apps").is_dir():
+            return {"devices": [{"name": "fēnix 7X (Testordner)", "kind": "test"}]}
+        return {"devices": []}
+    if not IS_WINDOWS:
+        return {"devices": [], "error": "Die Uhr-Erkennung funktioniert nur unter Windows."}
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+             "-File", str(INSTALL_PS1), "-Detect"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=40,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"devices": [], "error": "Suche fehlgeschlagen ({})".format(type(e).__name__)}
+    out = r.stdout.decode("utf-8", errors="replace").strip().splitlines()
+    for line in reversed(out):
+        line = line.strip().lstrip("﻿")
+        if line.startswith("{"):
+            try:
+                data = json.loads(line)
+                devs = data.get("devices") or []
+                if isinstance(devs, dict):
+                    devs = [devs]
+                return {"devices": [{"name": d.get("name", "?"), "kind": d.get("kind", "?")}
+                                    for d in devs]}
+            except ValueError:
+                break
+    return {"devices": [], "error": "Unerwartete Antwort der Uhr-Suche."}
+
+
+class WatchMonitor(threading.Thread):
+    """Sucht im Hintergrund nach der Uhr, solange die Oberflaeche offen ist."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.lock = threading.Lock()
+        self.state = {"devices": [], "checked": 0, "error": None}
+        self.last_interest = time.time()
+        self.paused = False
+        self.wake = threading.Event()
+
+    def interest(self):
+        self.last_interest = time.time()
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.state)
+
+    def refresh_now(self):
+        res = detect_watch()
+        with self.lock:
+            self.state = {"devices": res.get("devices", []), "checked": time.time(),
+                          "error": res.get("error")}
+        return self.snapshot()
+
+    def run(self):
+        while True:
+            if not self.paused and time.time() - self.last_interest < 15:
+                try:
+                    self.refresh_now()
+                except Exception as e:  # nie den Thread sterben lassen
+                    with self.lock:
+                        self.state["error"] = str(e)
+            self.wake.wait(3.0)
+            self.wake.clear()
+
+
+monitor = WatchMonitor()
+
+
+# ---------------------------------------------------------------------------
+# Auftrag: App bauen und auf die Uhr kopieren
+# ---------------------------------------------------------------------------
+def inputs_fingerprint():
+    """Aendert sich, sobald Bilder, Einstellungen oder Programmcode sich aendern."""
+    h = hashlib.sha256()
+    for p in list_photos():
+        st = p.stat()
+        h.update("{}|{}|{}\n".format(p.name, st.st_size, st.st_mtime_ns).encode("utf-8"))
+    for p in [SETTINGS_FILE, BUILD_PY, PROJECT / "manifest.xml"] + \
+            sorted((PROJECT / "source").glob("*.mc")):
+        if p.name == "PhotoData.mc":
+            continue
+        if p.is_file():
+            h.update(p.name.encode("utf-8"))
+            h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+class Job:
+    def __init__(self, install, force_build):
+        self.install = install
+        self.force_build = force_build
+        self.lines = []
+        self.phase = "start"          # build, wait_watch, install, done, error, cancelled
+        self.step = 0
+        self.total = 8
+        self.step_text = ""
+        self.message = ""
+        self.started = time.time()
+        self.finished = None
+        self.proc = None
+        self.cancel_flag = threading.Event()
+        self.skipped_build = False
+        self.lock = threading.Lock()
+
+    def add(self, line):
+        with self.lock:
+            self.lines.append(line.rstrip("\r\n"))
+            if len(self.lines) > 5000:
+                del self.lines[:1000]
+
+    def to_dict(self, since=0):
+        with self.lock:
+            return {"phase": self.phase, "step": self.step, "total": self.total,
+                    "step_text": self.step_text, "message": self.message,
+                    "install": self.install, "skipped_build": self.skipped_build,
+                    "lines": self.lines[since:], "line_count": len(self.lines),
+                    "elapsed": round((self.finished or time.time()) - self.started)}
+
+    # ---- Ablauf
+    def run(self):
+        try:
+            if not self.cancel_flag.is_set():
+                self._build()
+            if self.install and not self.cancel_flag.is_set():
+                self._wait_for_watch()
+            if self.install and not self.cancel_flag.is_set():
+                self._install()
+            if self.cancel_flag.is_set():
+                self.phase = "cancelled"
+                self.message = "Abgebrochen."
+            else:
+                self.phase = "done"
+                if self.install:
+                    self.message = "Fertig! Die Bilder sind auf der Uhr."
+                else:
+                    self.message = "Fertig! Die App ist erstellt (bin\\PhotoGallery.prg)."
+        except JobError as e:
+            self.phase = "cancelled" if self.cancel_flag.is_set() else "error"
+            self.message = "Abgebrochen." if self.cancel_flag.is_set() else str(e)
+        except Exception as e:
+            self.phase = "error"
+            self.message = "Unerwarteter Fehler: {}: {}".format(type(e).__name__, e)
+        finally:
+            self.finished = time.time()
+            monitor.paused = False
+            monitor.wake.set()
+
+    def _run_proc(self, cmd, encoding):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+        kwargs = {}
+        if IS_WINDOWS:
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self.proc = subprocess.Popen(cmd, cwd=str(PROJECT), stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     env=env, **kwargs)
+        for raw in iter(self.proc.stdout.readline, b""):
+            line = raw.decode(encoding, errors="replace")
+            self.add(line)
+            m = re.match(r"^\[(\d+)/(\d+)\]\s*(.*)", line.strip())
+            if m and self.phase == "build":
+                self.step, self.total, self.step_text = int(m.group(1)), int(m.group(2)), m.group(3)
+        self.proc.wait()
+        rc = self.proc.returncode
+        self.proc = None
+        return rc
+
+    def _build(self):
+        fp = inputs_fingerprint()
+        if not list_photos():
+            raise JobError("Es sind noch keine Bilder ausgewaehlt.")
+        if not self.force_build and PRG_FILE.is_file() and LAST_BUILD.is_file():
+            try:
+                last = json.loads(LAST_BUILD.read_text(encoding="utf-8"))
+                if last.get("fingerprint") == fp and last.get("prg_size") == PRG_FILE.stat().st_size:
+                    self.skipped_build = True
+                    self.add("Bilder und Einstellungen unveraendert - die vorhandene App wird verwendet.")
+                    return
+            except (OSError, ValueError):
+                pass
+        self.phase = "build"
+        self.step_text = "App wird erstellt"
+        rc = self._run_proc([sys.executable, "-u", str(BUILD_PY)], "utf-8")
+        if self.cancel_flag.is_set():
+            raise JobError("Abgebrochen.")
+        if rc != 0:
+            raise JobError(self._error_from_log() or "Das Erstellen der App ist fehlgeschlagen.")
+        STATE_DIR.mkdir(exist_ok=True)
+        LAST_BUILD.write_text(json.dumps({"fingerprint": inputs_fingerprint(),
+                                          "prg_size": PRG_FILE.stat().st_size,
+                                          "time": time.time()}), encoding="utf-8")
+
+    def _error_from_log(self):
+        with self.lock:
+            lines = list(self.lines)
+        for i in range(len(lines) - 1, -1, -1):
+            if lines[i].strip() in ("FEHLER", "UNERWARTETER FEHLER"):
+                body = [l.strip() for l in lines[i + 2:] if l.strip() and not l.startswith("====")]
+                return "\n".join(body[:14])
+        return None
+
+    def _wait_for_watch(self):
+        self.phase = "wait_watch"
+        self.step_text = "Warte auf die Uhr (per USB anstecken)"
+        deadline = time.time() + 15 * 60
+        while not self.cancel_flag.is_set():
+            st = monitor.snapshot()
+            if st["devices"] and time.time() - st["checked"] < 8:
+                return
+            if time.time() > deadline:
+                raise JobError("Die Uhr wurde nicht gefunden. Die App ist fertig gebaut - "
+                               "Uhr anstecken und erneut 'Auf die Uhr laden' klicken.")
+            monitor.interest()
+            monitor.wake.set()
+            self.cancel_flag.wait(2.0)
+
+    def _install(self):
+        self.phase = "install"
+        self.step_text = "Auf die Uhr kopieren"
+        monitor.paused = True
+        if TEST_WATCH_DIR:
+            dest = Path(TEST_WATCH_DIR) / "GARMIN" / "Apps" / PRG_FILE.name
+            self.add("  Kopiere {} -> {}".format(PRG_FILE, dest))
+            shutil.copyfile(str(PRG_FILE), str(dest))
+            self.add("  FERTIG - die App ist auf der Uhr.")
+            return
+        if not IS_WINDOWS:
+            raise JobError("Das Kopieren auf die Uhr funktioniert nur unter Windows.")
+        rc = self._run_proc(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                             "Bypass", "-File", str(INSTALL_PS1), "-PrgPath", str(PRG_FILE), "-Yes"],
+                            "utf-8")
+        if self.cancel_flag.is_set():
+            raise JobError("Abgebrochen.")
+        if rc != 0:
+            with self.lock:
+                errs = [l.strip() for l in self.lines if "FEHLER" in l or "WARNUNG" in l]
+            raise JobError((errs[-1] if errs else "Das Kopieren auf die Uhr ist fehlgeschlagen.") +
+                           "\nTipp: Garmin Express schliessen, Uhr neu anstecken und nochmal versuchen.")
+
+    def cancel(self):
+        self.cancel_flag.set()
+        p = self.proc
+        if p is not None and p.poll() is None:
+            try:
+                if IS_WINDOWS:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                else:
+                    p.terminate()
+            except OSError:
+                pass
+
+
+class JobError(Exception):
+    pass
+
+
+_job = None
+_job_lock = threading.Lock()
+
+
+def start_job(install, force_build):
+    global _job
+    with _job_lock:
+        if _job is not None and _job.finished is None:
+            raise ValueError("Es laeuft bereits ein Vorgang.")
+        _job = Job(install, force_build)
+        threading.Thread(target=_job.run, daemon=True).start()
+        return _job
+
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PhotoGalleryUploader/1.0"
+
+    def log_message(self, fmt, *args):  # ruhig bleiben
+        pass
+
+    # ---- Hilfen
+    def _host_ok(self):
+        host = (self.headers.get("Host") or "").split(":")[0].lower()
+        return host in ("127.0.0.1", "localhost")
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, msg, code=HTTPStatus.BAD_REQUEST):
+        self._send(code, {"ok": False, "error": msg})
+
+    def _body(self, limit=1024 * 1024):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > limit:
+            raise ValueError("Datei zu gross (hoechstens {} MB).".format(limit // (1024 * 1024)))
+        data = b""
+        while len(data) < n:
+            chunk = self.rfile.read(min(1 << 20, n - len(data)))
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+    def _json(self):
+        try:
+            return json.loads(self._body().decode("utf-8") or "{}")
+        except ValueError:
+            raise ValueError("Ungueltige Anfrage.")
+
+    # ---- GET
+    def do_GET(self):
+        if not self._host_ok():
+            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+        url = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(url.query)
+        path = url.path
+        try:
+            if path in ("/", "/index.html"):
+                return self._send(200, HTML_FILE.read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/photos":
+                return self._send(200, {"photos": photo_info(),
+                                        "max": int(read_settings_raw().get("max_bilder") or 15)})
+            if path == "/api/thumb":
+                data = thumbnail(q.get("name", [""])[0])
+                if data is None:
+                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                return self._send(200, data, "image/jpeg")
+            if path == "/api/settings":
+                return self._send(200, read_settings_raw())
+            if path == "/api/check":
+                return self._send(200, check_setup())
+            if path == "/api/status":
+                monitor.interest()
+                st = monitor.snapshot()
+                try:
+                    configured = read_settings_raw().get("geraet", "fenix7x").strip().lower()
+                except Exception:
+                    configured = "fenix7x"
+                devices = []
+                for d in st["devices"]:
+                    model = guess_model(d["name"])
+                    devices.append(dict(d, model=model,
+                                        mismatch=bool(model and model != configured),
+                                        unsupported=model is None and d["kind"] == "mtp"))
+                job = _job.to_dict(int(q.get("since", ["0"])[0] or 0)) if _job else None
+                prg = None
+                if PRG_FILE.is_file():
+                    prg = {"size": PRG_FILE.stat().st_size, "time": int(PRG_FILE.stat().st_mtime)}
+                return self._send(200, {"devices": devices, "checked": st["checked"] > 0,
+                                        "watch_error": st["error"], "configured": configured,
+                                        "job": job, "prg": prg,
+                                        "preview": (PREVIEW_DIR / "00_uebersicht.png").is_file()})
+            if path.startswith("/vorschau/"):
+                name = urllib.parse.unquote(path[len("/vorschau/"):])
+                p = PREVIEW_DIR / name
+                if p.parent == PREVIEW_DIR and p.is_file() and p.suffix.lower() == ".png":
+                    return self._send(200, p.read_bytes(), "image/png")
+                return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+            return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            try:
+                self._error("{}: {}".format(type(e).__name__, e), HTTPStatus.INTERNAL_SERVER_ERROR)
+            except Exception:
+                pass
+
+    # ---- POST
+    def do_POST(self):
+        if not self._host_ok():
+            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+        origin = self.headers.get("Origin")
+        if origin and urllib.parse.urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
+            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+        url = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(url.query)
+        busy = _job is not None and _job.finished is None
+        try:
+            if url.path == "/api/upload":
+                if busy and _job.phase == "build":
+                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                name = q.get("name", [""])[0]
+                data = self._body(MAX_UPLOAD)
+                saved = save_upload(name, data)
+                return self._send(200, {"ok": True, "name": saved})
+            if url.path == "/api/order":
+                if busy and _job.phase == "build":
+                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                body = self._json()
+                renumber([str(n) for n in body.get("order", [])])
+                return self._send(200, {"ok": True})
+            if url.path == "/api/delete":
+                if busy and _job.phase == "build":
+                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                body = self._json()
+                names = body.get("names")
+                with _photos_lock:
+                    current = {p.name: p for p in list_photos()}
+                    targets = list(current.values()) if body.get("all") else \
+                        [current[n] for n in (names or []) if n in current]
+                    for p in targets:
+                        p.unlink()
+                    renumber([p.name for p in list_photos()])
+                return self._send(200, {"ok": True, "deleted": len(targets)})
+            if url.path == "/api/settings":
+                if busy:
+                    raise ValueError("Bitte warten, bis der laufende Vorgang fertig ist.")
+                write_settings(self._json())
+                return self._send(200, {"ok": True, "settings": read_settings_raw()})
+            if url.path == "/api/start":
+                body = self._json()
+                job = start_job(bool(body.get("install", True)), bool(body.get("force", False)))
+                return self._send(200, {"ok": True, "job": job.to_dict()})
+            if url.path == "/api/cancel":
+                if _job is not None and _job.finished is None:
+                    _job.cancel()
+                return self._send(200, {"ok": True})
+            if url.path == "/api/watch/refresh":
+                if busy and _job.phase == "install":
+                    return self._send(200, {"ok": True})
+                monitor.interest()
+                monitor.refresh_now()
+                return self._send(200, {"ok": True})
+            if url.path == "/api/open":
+                what = self._json().get("what")
+                folder = {"photos": PHOTOS_DIR, "bin": PRG_FILE.parent,
+                          "project": PROJECT, "vorschau": PREVIEW_DIR}.get(what)
+                if folder is None:
+                    raise ValueError("Unbekannter Ordner.")
+                folder.mkdir(parents=True, exist_ok=True)
+                if IS_WINDOWS:
+                    os.startfile(str(folder))  # noqa
+                return self._send(200, {"ok": True})
+            return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+        except ValueError as e:
+            return self._error(str(e))
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            try:
+                self._error("{}: {}".format(type(e).__name__, e), HTTPStatus.INTERNAL_SERVER_ERROR)
+            except Exception:
+                pass
+
+
+class Server(ThreadingHTTPServer):
+    # Unter Windows wuerde SO_REUSEADDR erlauben, dass zwei Uploader denselben
+    # Port belegen - dort deshalb aus.
+    allow_reuse_address = not IS_WINDOWS
+    daemon_threads = True
+
+
+def already_running(port):
+    """True, wenn auf dem Port schon ein Foto-Uploader laeuft."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:{}/api/settings".format(port), timeout=2) as r:
+            return "PhotoGalleryUploader" in (r.headers.get("Server") or "")
+    except Exception:
+        return False
+
+
+def make_server(preferred):
+    for port in [preferred] + list(range(preferred + 1, preferred + 20)):
+        try:
+            return Server(("127.0.0.1", port), Handler)
+        except OSError:
+            continue
+    return Server(("127.0.0.1", 0), Handler)
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description="Foto-Uploader fuer die Photo Gallery")
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--kein-browser", action="store_true", help="Browser nicht automatisch oeffnen")
+    args = ap.parse_args()
+
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    if already_running(args.port):
+        url = "http://127.0.0.1:{}/".format(args.port)
+        log("Der Foto-Uploader laeuft bereits - er wird im Browser geoeffnet: " + url)
+        if not args.kein_browser:
+            webbrowser.open(url)
+        time.sleep(3)
+        return
+    server = make_server(args.port)
+    port = server.server_address[1]
+    url = "http://127.0.0.1:{}/".format(port)
+    print()
+    print("  ==============================================================")
+    print("   Photo Gallery - Foto-Uploader")
+    print("  ==============================================================")
+    print()
+    log("Die Oberflaeche laeuft im Browser:  " + url)
+    log("Dieses Fenster bitte OFFEN lassen, solange du den Uploader benutzt.")
+    log("Zum Beenden einfach dieses Fenster schliessen.")
+    print(flush=True)
+    monitor.start()
+    if not args.kein_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if _job is not None and _job.finished is None:
+            _job.cancel()
+
+
+if __name__ == "__main__":
+    main()

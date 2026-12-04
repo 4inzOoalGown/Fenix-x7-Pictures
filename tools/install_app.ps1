@@ -5,12 +5,23 @@
 #   Uhren, die als "tragbares Gerät" (MTP) erscheinen - so meldet sich die Fenix 7X.
 # - Löscht oder überschreibt KEINE fremden Dateien. Nur eine ältere
 #   PhotoGallery.prg wird - nach Rückfrage - ersetzt.
+#
+# Aufrufe:
+#   install_app.ps1 -PrgPath <datei>         normal, mit Rückfragen (INSTALL_APP.bat)
+#   install_app.ps1 -PrgPath <datei> -Yes    ohne Rückfragen (vom Foto-Uploader)
+#   install_app.ps1 -Detect                  nur nach der Uhr suchen, Ergebnis als JSON
 
 param(
-    [Parameter(Mandatory = $true)][string]$PrgPath
+    [string]$PrgPath = '',
+    [switch]$Yes,
+    [switch]$Detect
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Yes -or $Detect) {
+    # Aufruf aus dem Foto-Uploader: Ausgabe als UTF-8, damit Umlaute ankommen.
+    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+}
 $AppFileName = 'PhotoGallery.prg'
 
 function Write-Info([string]$Text)  { Write-Host "  $Text" }
@@ -33,6 +44,7 @@ function Show-ManualSteps {
 }
 
 function Ask-YesNo([string]$Question) {
+    if ($Yes) { Write-Host "  $Question -> Ja (automatisch)"; return $true }
     while ($true) {
         $a = Read-Host "  $Question (J/N)"
         if ($a -match '^\s*[jJyY]') { return $true }
@@ -59,18 +71,20 @@ function Test-IsModel([string]$Name) {
 }
 
 # ---------------------------------------------------------------- Prüfungen
-if (-not (Test-Path -LiteralPath $PrgPath -PathType Leaf)) {
-    Write-Err "Die App-Datei wurde nicht gefunden: $PrgPath"
-    Write-Info 'Bitte zuerst BUILD_APP.bat ausführen.'
-    exit 1
+if (-not $Detect) {
+    if ((-not $PrgPath) -or (-not (Test-Path -LiteralPath $PrgPath -PathType Leaf))) {
+        Write-Err "Die App-Datei wurde nicht gefunden: $PrgPath"
+        Write-Info 'Bitte zuerst BUILD_APP.bat ausführen.'
+        exit 1
+    }
+    $localSize = (Get-Item -LiteralPath $PrgPath).Length
+    if ($localSize -le 0) {
+        Write-Err 'Die App-Datei ist leer. Bitte BUILD_APP.bat erneut ausführen.'
+        exit 1
+    }
+    Write-Info ("App-Datei: {0} ({1:N0} KB)" -f $PrgPath, ($localSize / 1KB))
+    Write-Info 'Suche die Uhr ...'
 }
-$localSize = (Get-Item -LiteralPath $PrgPath).Length
-if ($localSize -le 0) {
-    Write-Err 'Die App-Datei ist leer. Bitte BUILD_APP.bat erneut ausführen.'
-    exit 1
-}
-Write-Info ("App-Datei: {0} ({1:N0} KB)" -f $PrgPath, ($localSize / 1KB))
-Write-Info 'Suche die Uhr ...'
 
 # ------------------------------------------- Variante 1: Laufwerksbuchstabe
 $driveTargets = @()
@@ -117,10 +131,24 @@ try {
         } catch { }
     }
 } catch {
-    Write-Warn 'Die Suche nach tragbaren Geräten (MTP) ist fehlgeschlagen.'
+    if (-not $Detect) { Write-Warn 'Die Suche nach tragbaren Geräten (MTP) ist fehlgeschlagen.' }
 }
 
 $total = $driveTargets.Count + $mtpTargets.Count
+
+if ($Detect) {
+    # Nur melden, was gefunden wurde (für den Foto-Uploader), nichts kopieren.
+    $list = @()
+    foreach ($t in $driveTargets) {
+        $list += [pscustomobject]@{ name = $t.Name.Trim(); kind = 'laufwerk'; model_ok = $null }
+    }
+    foreach ($t in $mtpTargets) {
+        $list += [pscustomobject]@{ name = $t.Name; kind = 'mtp'; model_ok = [bool](Test-IsModel $t.Name) }
+    }
+    $result = [pscustomobject]@{ model = $Model; model_name = $ModelName; devices = @($list) }
+    Write-Output ($result | ConvertTo-Json -Compress -Depth 4)
+    exit 0
+}
 if ($total -eq 0) {
     Write-Err 'Es wurde keine Garmin-Uhr mit dem Ordner GARMIN\Apps gefunden.'
     Write-Info 'Prüfe bitte:'
@@ -188,7 +216,33 @@ else {
     if ($null -ne $existing) {
         Write-Info 'Auf der Uhr ist bereits eine Photo Gallery installiert.'
         if (-not (Ask-YesNo 'Durch die neue Version ersetzen?')) { Write-Info 'Abgebrochen. Es wurde nichts verändert.'; exit 1 }
-        Write-Info 'Windows fragt eventuell nochmals nach, ob die Datei ersetzt werden soll - bitte bestätigen.'
+
+        # Die alte Version zuerst von der Uhr in den Ordner "backup" verschieben.
+        # So muss Windows beim Kopieren nicht nachfragen, ob ersetzt werden soll,
+        # und die alte Version bleibt als Sicherung auf dem PC.
+        $moved = $false
+        try {
+            $backupDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'backup'
+            New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+            foreach ($f in @('PhotoGallery.prg', 'PhotoGallery')) {
+                $old = Join-Path $backupDir $f
+                if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+            }
+            Write-Info 'Alte Version wird als Sicherung in den Ordner "backup" verschoben ...'
+            $shell.NameSpace($backupDir).MoveHere($existing, 4 + 16)
+            $moveDeadline = (Get-Date).AddSeconds(90)
+            while ((Get-Date) -lt $moveDeadline) {
+                Start-Sleep -Milliseconds 700
+                if ($null -eq (Get-AppItem)) { $moved = $true; break }
+            }
+        } catch { }
+        if ($moved) {
+            Write-Info 'Alte Version entfernt (Sicherung: backup\PhotoGallery.prg).'
+            $existing = $null
+        } else {
+            Write-Warn 'Die alte Version konnte nicht verschoben werden.'
+            Write-Info 'Windows fragt eventuell gleich, ob die Datei ersetzt werden soll - bitte "Ersetzen" wählen.'
+        }
     }
 
     Write-Info 'Kopiere die App auf die Uhr ... (bitte das Kabel nicht trennen)'

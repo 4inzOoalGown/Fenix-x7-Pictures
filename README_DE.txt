@@ -14,6 +14,33 @@ Standard-Zielgeraet: Fenix 7X (280 x 280 Pixel). Die Fenix 7X Solar und
 
 
 --------------------------------------------------------------------------------
+ AM EINFACHSTEN: DER FOTO-UPLOADER
+--------------------------------------------------------------------------------
+
+ Nach der einmaligen Vorbereitung (Abschnitt 1):
+
+  1. FOTO_UPLOADER.bat doppelklicken. Die Oberflaeche oeffnet sich im
+     Browser. Das schwarze Fenster offen lassen.
+  2. Bilder in das Browserfenster ziehen (JPG, PNG, WEBP, HEIC).
+     Reihenfolge: Bild mit der Maus an eine andere Stelle ziehen.
+  3. Uhr mit dem USB-Kabel anstecken (oben rechts erscheint "Verbunden").
+  4. "Auf die Uhr laden" klicken. Der Uploader erstellt die App und kopiert
+     sie auf die Uhr. Ist die Uhr noch nicht angesteckt, wartet er darauf.
+  5. Bei "Fertig": Kabel trennen, an der Uhr START -> "Photo Gallery".
+
+  - Die Bilder landen im Ordner "photos" (mit Nummer vorne fuer die
+    Reihenfolge, z. B. 03_Urlaub.jpg; die Nummer wird auf der Uhr nicht
+    angezeigt).
+  - Unveraenderte Bilder und Einstellungen werden nicht neu erstellt,
+    dann wird nur kopiert.
+  - Die vorherige Version auf der Uhr wird in den Ordner "backup" verschoben.
+  - Die wichtigsten Einstellungen (Uhrmodell, Zoom, ...) lassen sich direkt
+    in der Oberflaeche aendern.
+  - Die Abschnitte 2 und 3 (BUILD_APP.bat, INSTALL_APP.bat) beschreiben den
+    alten Weg ohne Oberflaeche - er funktioniert weiterhin.
+
+
+--------------------------------------------------------------------------------
  0. WICHTIG: WAS GETESTET WURDE UND WAS NICHT
 --------------------------------------------------------------------------------
 
@@ -299,6 +326,10 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
  8. BILDER SPAETER AUSTAUSCHEN
 --------------------------------------------------------------------------------
 
+ Mit dem Foto-Uploader: FOTO_UPLOADER.bat starten, Bilder entfernen bzw.
+ hinzufuegen, "Auf die Uhr laden" klicken.
+
+ Ohne Oberflaeche:
  1. Bilder im Ordner "photos" ersetzen, hinzufuegen oder loeschen.
  2. BUILD_APP.bat starten.
  3. INSTALL_APP.bat starten (ersetzt die alte Version nach Rueckfrage).
@@ -395,6 +426,7 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
  11. DATEIEN IM PROJEKT
 --------------------------------------------------------------------------------
 
+    FOTO_UPLOADER.bat        Foto-Uploader mit Oberflaeche (Doppelklick)
     BUILD_APP.bat            App erstellen (Doppelklick)
     INSTALL_APP.bat          App auf die Uhr kopieren (Doppelklick)
     TEST_SIMULATOR.bat       App im Garmin-Simulator testen
@@ -415,4 +447,8 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
     tools\build.py           Bildverarbeitung und Build
     tools\install_app.ps1    Kopieren auf die Uhr (wird von INSTALL_APP.bat
                              gestartet)
+    tools\uploader.py        Foto-Uploader (lokaler Webserver, nur 127.0.0.1)
+    tools\uploader.html      Oberflaeche des Foto-Uploaders
     tools\icon_master.png    Vorlage fuer das App-Icon
+    backup\                  vorherige Version von der Uhr (wird erzeugt)
+    LICENSE                  Lizenz (MIT)

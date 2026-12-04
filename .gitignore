@@ -8,6 +8,7 @@ bin/
 developer_key/
 # Uploader
 .uploader/
+backup/
 __pycache__/
 *.pyc
 Thumbs.db

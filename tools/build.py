@@ -491,7 +491,8 @@ def target_size(w, h, screen, mode, upscale, factor):
 
 
 def safe_display_name(path):
-    name = path.stem
+    # Reihenfolge-Praefix des Foto-Uploaders ("03_Urlaub") nicht anzeigen
+    name = re.sub(r"^\d{1,3}_(?=.)", "", path.stem)
     out = []
     for ch in name:
         if ch in '"\\':
