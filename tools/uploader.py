@@ -42,6 +42,8 @@ STATE_DIR = PROJECT / ".uploader"
 THUMB_DIR = STATE_DIR / "thumbs"
 WATCH_DIR = STATE_DIR / "uhr"
 SAMPLES_DIR = PROJECT / "samples"
+ARCHIVE_DIR = PROJECT / "archive"
+ARCHIVE_CROPS = ARCHIVE_DIR / ".zuschnitt.json"
 LAST_BUILD = STATE_DIR / "letzter_build.json"
 SETTINGS_FILE = PROJECT / "einstellungen.ini"
 JRE_DIR = PROJECT / "jre"
@@ -242,9 +244,9 @@ def convert_to_jpg(data, ext, filename, target):
         raise ValueError(tr("broken_image", name=filename))
 
 
-def thumbnail(name):
-    p = PHOTOS_DIR / name
-    if p.parent != PHOTOS_DIR or not p.is_file():
+def thumbnail(name, folder=PHOTOS_DIR):
+    p = folder / name
+    if p.parent != folder or not p.is_file():
         return None
     st = p.stat()
     key = hashlib.sha1("{}|{}|{}".format(base_name(name), st.st_size, st.st_mtime_ns)
@@ -501,6 +503,125 @@ def load_samples():
     for p in files:
         save_upload(base_name(p.name), p.read_bytes())
     return len(files)
+
+
+# Archive
+def _read_json(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if data:
+        path.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+    elif path.is_file():
+        path.unlink()
+
+
+def archive_files():
+    if not ARCHIVE_DIR.is_dir():
+        return []
+    files = [p for p in ARCHIVE_DIR.iterdir()
+             if p.is_file() and p.suffix.lower() in DIRECT_EXT and not p.name.startswith(".")]
+    return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def move_to_archive(paths):
+    ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+    with _crop_lock:
+        crops = load_crops()
+        acrops = _read_json(ARCHIVE_CROPS)
+        start = time.time()
+        for i, p in enumerate(paths):
+            stem, ext = os.path.splitext(base_name(p.name))
+            target = ARCHIVE_DIR / (stem + ext)
+            n = 2
+            while target.exists():
+                target = ARCHIVE_DIR / "{}_{}{}".format(stem, n, ext)
+                n += 1
+            shutil.move(str(p), str(target))
+            os.utime(str(target), (start + i * 0.01, start + i * 0.01))
+            crop = crops.pop(build.crop_key(p.name), None)
+            if crop:
+                acrops[target.name] = crop
+        save_crops(crops)
+        _write_json(ARCHIVE_CROPS, acrops)
+
+
+def restore_from_archive(names):
+    with _photos_lock:
+        PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+        renumber([p.name for p in list_photos()])
+        restored = 0
+        with _crop_lock:
+            crops = load_crops()
+            acrops = _read_json(ARCHIVE_CROPS)
+            for name in names:
+                src = ARCHIVE_DIR / name
+                if src.parent != ARCHIVE_DIR or not src.is_file():
+                    continue
+                count = len(list_photos())
+                taken = {base_name(p.name).lower() for p in list_photos()}
+                stem, ext = os.path.splitext(name)
+                base, n = stem, 2
+                while (base + ext).lower() in taken:
+                    base = "{}_{}".format(stem, n)
+                    n += 1
+                target = unique_target("{:02d}_{}{}".format(count + 1, base, ext))
+                shutil.move(str(src), str(target))
+                crop = acrops.pop(name, None)
+                if crop:
+                    crops[build.crop_key(target.name)] = crop
+                restored += 1
+            save_crops(crops)
+            _write_json(ARCHIVE_CROPS, acrops)
+        renumber([p.name for p in list_photos()])
+        return restored
+
+
+def delete_from_archive(names):
+    with _crop_lock:
+        acrops = _read_json(ARCHIVE_CROPS)
+        deleted = 0
+        for name in names:
+            p = ARCHIVE_DIR / name
+            if p.parent == ARCHIVE_DIR and p.is_file():
+                p.unlink()
+                acrops.pop(name, None)
+                deleted += 1
+        _write_json(ARCHIVE_CROPS, acrops)
+        return deleted
+
+
+def image_dims(p):
+    try:
+        Image, _ = _pil()
+        with Image.open(str(p)) as im:
+            w, h = im.size
+            try:
+                if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):
+                    w, h = h, w
+            except Exception:
+                pass
+            return [w, h]
+    except Exception:
+        return None
+
+
+def archive_info():
+    acrops = _read_json(ARCHIVE_CROPS)
+    items, total = [], 0
+    for p in archive_files():
+        st = p.stat()
+        total += st.st_size
+        items.append({"name": p.name, "label": os.path.splitext(p.name)[0].replace("_", " "),
+                      "size": st.st_size, "dims": image_dims(p), "v": int(st.st_mtime),
+                      "crop": bool(acrops.get(p.name))})
+    return {"items": items, "size": total}
 
 
 def photo_info():
@@ -988,11 +1109,14 @@ class Handler(BaseHTTPRequestHandler):
                 if icon.is_file():
                     return self._send(200, icon.read_bytes(), "image/png")
                 return self._error("Not found.", HTTPStatus.NOT_FOUND)
+            if path == "/api/archive":
+                return self._send(200, archive_info())
             if path == "/api/photos":
-                return self._send(200, {"photos": photo_info(),
+                return self._send(200, {"photos": photo_info(), "archived": len(archive_files()),
                                         "max": int(read_settings_raw().get("max_bilder") or 15)})
             if path == "/api/thumb":
-                data = thumbnail(q.get("name", [""])[0])
+                folder = ARCHIVE_DIR if q.get("from", [""])[0] == "archive" else PHOTOS_DIR
+                data = thumbnail(q.get("name", [""])[0], folder)
                 if data is None:
                     return self._error("Not found.", HTTPStatus.NOT_FOUND)
                 return self._send(200, data, "image/jpeg")
@@ -1081,11 +1205,18 @@ class Handler(BaseHTTPRequestHandler):
                     current = {p.name: p for p in list_photos()}
                     targets = list(current.values()) if body.get("all") else \
                         [current[n] for n in (names or []) if n in current]
-                    for p in targets:
-                        p.unlink()
-                    forget_crops([p.name for p in targets])
+                    move_to_archive(targets)
                     renumber([p.name for p in list_photos()])
-                return self._send(200, {"ok": True, "deleted": len(targets)})
+                return self._send(200, {"ok": True, "archived": len(targets)})
+            if url.path in ("/api/archive/restore", "/api/archive/delete"):
+                if busy and _job.phase == "build":
+                    raise ValueError(tr("busy_build"))
+                body = self._json()
+                names = [p.name for p in reversed(archive_files())] if body.get("all") else \
+                    [str(n) for n in (body.get("names") or [])]
+                if url.path.endswith("restore"):
+                    return self._send(200, {"ok": True, "count": restore_from_archive(names)})
+                return self._send(200, {"ok": True, "count": delete_from_archive(names)})
             if url.path == "/api/crop":
                 if busy and _job.phase == "build":
                     raise ValueError(tr("busy_build"))
@@ -1131,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if url.path == "/api/open":
                 what = self._json().get("what")
-                folder = {"photos": PHOTOS_DIR, "bin": PRG_FILE.parent,
+                folder = {"photos": PHOTOS_DIR, "bin": PRG_FILE.parent, "archive": ARCHIVE_DIR,
                           "project": PROJECT, "vorschau": PREVIEW_DIR}.get(what)
                 if folder is None:
                     raise ValueError(tr("unknown_target"))

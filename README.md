@@ -28,7 +28,7 @@ The program and the texts on the watch are available in **English, German, Spani
 ## Portable version (USB stick)
 
 1. Download **`Foto-Uploader-portable.zip`** from the [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) and unzip it onto a USB stick.
-2. Start **`Foto-Uploader.exe`** from the stick. Pictures, settings and the developer key are stored on the stick.
+2. Start **`Foto-Uploader.exe`** from the stick. Pictures, the archive, settings and the developer key are stored on the stick.
 3. To use it on PCs without the Garmin setup: on a PC where the Garmin SDK is set up, open **Settings → Portable version** and click **Copy Garmin SDK into the program folder** (once, about 300–700 MB). After that the stick works on any Windows PC.
 
 Only copy the Garmin SDK for your own use – do not share a stick or folder containing it.
@@ -40,6 +40,7 @@ Only copy the Garmin SDK for your own use – do not share a stick or folder con
   - **Watch view:** every picture is shown as it looks on the round display with its 64 colors.
   - **Cropping** with a live preview of the watch. The yellow circle shows what is visible on the watch. The original stays unchanged.
   - Seven sample pictures to try it out, loaded with one click.
+  - **Archive:** pictures you remove go to an archive (with their crop) – restore them or delete them for good.
   - Detects automatically whether the watch is connected via USB and warns about a wrong model.
   - One click processes the pictures, builds the app and copies it to the watch.
   - If the watch is not connected yet, the program waits until it is detected.

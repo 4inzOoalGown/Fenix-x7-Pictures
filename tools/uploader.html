@@ -165,6 +165,9 @@
   #cropBox .h.ne { right: -9px; top: -9px; cursor: nesw-resize; }
   #cropBox .h.sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
   #cropBox .h.se { right: -9px; bottom: -9px; cursor: nwse-resize; }
+  .ar .acts { display: flex; gap: 6px; padding: 0 10px 10px; background: var(--card); }
+  .ar .acts button { flex: 1; padding: 5px 6px; font-size: 12.5px; }
+  .ar { cursor: default; }
   .ed-side { display: grid; gap: 14px; align-content: start; }
   .ed-side .watch { width: 260px; margin: 10px auto 4px; }
   .ed-side .cap { text-align: center; }
@@ -215,6 +218,7 @@
       <h2 style="margin:0"><span data-i18n="photos_title"></span> <span class="muted" id="count"></span></h2>
       <div class="spacer"></div>
       <div class="seg" id="viewSeg"><button data-v="uhr" class="on" data-i18n="view_watch"></button><button data-v="orig" data-i18n="view_orig"></button></div>
+      <button class="small" id="archiveBtn"><span data-i18n="archive"></span> <span id="archiveCount" class="muted"></span></button>
       <button class="link small" id="openPhotos" data-i18n="open_folder"></button>
       <button class="danger small" id="clearAll" data-i18n="clear_all"></button>
     </div>
@@ -299,6 +303,28 @@
   </section>
 </main>
 
+<div id="archive" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="arTitle">
+  <div class="dialog">
+    <header>
+      <h3 id="arTitle" data-i18n="archive"></h3>
+      <span class="muted small" id="arInfo"></span>
+      <div class="spacer"></div>
+      <button class="link" id="arClose" data-i18n-title="close" style="font-size:20px">×</button>
+    </header>
+    <div style="padding:16px 18px">
+      <p class="muted small" style="margin:0 0 12px" data-i18n="archive_text"></p>
+      <div id="arEmpty" class="empty hidden" data-i18n="archive_empty"></div>
+      <div class="grid" id="arGrid" style="margin-top:0"></div>
+    </div>
+    <footer>
+      <button class="danger" id="arDeleteAll" data-i18n="empty_archive"></button>
+      <div class="spacer"></div>
+      <button class="link" id="arOpen" data-i18n="open_folder"></button>
+      <button class="primary sm" id="arRestoreAll" data-i18n="restore_all"></button>
+    </footer>
+  </div>
+</div>
+
 <div id="editor" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edTitle">
   <div class="dialog">
     <header>
@@ -355,6 +381,20 @@
 "use strict";
 const I18N = {
   en: {
+    archive: "Archive",
+    archive_text: "Pictures you remove from the list are kept here, with their crop. Restore them or delete them for good. They are stored in the folder “archive” next to the program (on the USB stick in the portable version).",
+    archive_empty: "The archive is empty.",
+    restore: "Restore",
+    restore_all: "Restore all",
+    delete_forever: "Delete",
+    empty_archive: "Empty archive",
+    confirm_empty: "Delete all pictures in the archive for good?",
+    confirm_delete: "Delete “{name}” for good?",
+    moved_archive: "Moved to the archive",
+    restored: "{n} picture(s) restored",
+    to_archive: "Move to archive",
+    archive_info: "{n} pictures · {size}",
+    confirm_clear: "Move all pictures to the archive?\nYou can get them back there at any time.",
     port_title: "Portable version (USB stick)",
     port_text: "Copy this program folder to a USB stick and start Foto-Uploader.exe on any Windows PC – your pictures, settings and developer key are kept on the stick. To make it work on PCs without the Garmin setup, copy the Garmin SDK into the program folder once (about 300–700 MB).",
     port_btn: "Copy Garmin SDK into the program folder",
@@ -389,7 +429,6 @@ const I18N = {
     small_title: "For a sharp 4× zoom the picture (or crop) should be at least about 1200 pixels.", small: "small", adding: "adding …",
     count: "({n} of max. {max})", over_title: "{n} picture(s) too many",
     over_text: "Only the first {max} go onto the watch (the faded ones at the end do not). Remove pictures or raise the maximum under “Settings” – more pictures make the app larger.",
-    confirm_clear: "Remove all pictures from the list?\n(Your originals elsewhere are of course kept.)",
     samples_added: "{n} sample pictures added", no_images: "No pictures found – please use JPG, PNG, WEBP or HEIC.", saved: "Saved",
     setup_done: "Setup complete – you can now send pictures to the watch.",
     connected: "Connected: {name}", multi: "{n} Garmin devices – please connect only one", not_connected: "Watch not connected – connect it via USB",
@@ -406,6 +445,20 @@ const I18N = {
     reconnected: "Connected again", offline: "No connection to the Foto-Uploader – is the program still running?"
   },
   de: {
+    archive: "Archiv",
+    archive_text: "Bilder, die du aus der Liste entfernst, landen hier – mit ihrem Zuschnitt. Du kannst sie zurückholen oder endgültig löschen. Sie liegen im Ordner „archive“ neben dem Programm (bei der portablen Version auf dem USB-Stick).",
+    archive_empty: "Das Archiv ist leer.",
+    restore: "Zurückholen",
+    restore_all: "Alle zurückholen",
+    delete_forever: "Löschen",
+    empty_archive: "Archiv leeren",
+    confirm_empty: "Alle Bilder im Archiv endgültig löschen?",
+    confirm_delete: "„{name}“ endgültig löschen?",
+    moved_archive: "Ins Archiv verschoben",
+    restored: "{n} Bild(er) zurückgeholt",
+    to_archive: "Ins Archiv verschieben",
+    archive_info: "{n} Bilder · {size}",
+    confirm_clear: "Alle Bilder ins Archiv verschieben?\nDu kannst sie dort jederzeit zurückholen.",
     port_title: "Portable Version (USB-Stick)",
     port_text: "Kopiere diesen Programmordner auf einen USB-Stick und starte Foto-Uploader.exe an jedem Windows-PC – deine Bilder, Einstellungen und der Developer Key bleiben auf dem Stick. Damit es auch an PCs ohne Garmin-Einrichtung funktioniert, kopiere einmal das Garmin SDK in den Programmordner (ca. 300–700 MB).",
     port_btn: "Garmin SDK in den Programmordner kopieren",
@@ -440,7 +493,6 @@ const I18N = {
     small_title: "Für scharfen 4×-Zoom sollte das Bild (bzw. der Ausschnitt) mindestens ca. 1200 Pixel groß sein.", small: "klein", adding: "wird hinzugefügt …",
     count: "({n} von höchstens {max})", over_title: "{n} Bild(er) zu viel",
     over_text: "Es kommen nur die ersten {max} auf die Uhr (die blassen am Ende nicht). Bilder entfernen oder unter „Einstellungen“ die Höchstzahl erhöhen – mehr Bilder machen die App größer.",
-    confirm_clear: "Alle Bilder aus der Liste entfernen?\n(Deine Originale an anderen Orten bleiben natürlich erhalten.)",
     samples_added: "{n} Beispielbilder hinzugefügt", no_images: "Keine Bilder gefunden – bitte JPG, PNG, WEBP oder HEIC verwenden.", saved: "Gespeichert",
     setup_done: "Einrichtung abgeschlossen – du kannst jetzt Bilder auf die Uhr laden.",
     connected: "Verbunden: {name}", multi: "{n} Garmin-Geräte – bitte nur eins anschließen", not_connected: "Uhr nicht verbunden – per USB anstecken",
@@ -457,6 +509,20 @@ const I18N = {
     reconnected: "Wieder verbunden", offline: "Keine Verbindung zum Foto-Uploader – läuft das Programm noch?"
   },
   es: {
+    archive: "Archivo",
+    archive_text: "Las fotos que quitas de la lista se guardan aquí, con su recorte. Puedes recuperarlas o borrarlas para siempre. Están en la carpeta «archive» junto al programa (en la memoria USB en la versión portátil).",
+    archive_empty: "El archivo está vacío.",
+    restore: "Recuperar",
+    restore_all: "Recuperar todas",
+    delete_forever: "Borrar",
+    empty_archive: "Vaciar archivo",
+    confirm_empty: "¿Borrar para siempre todas las fotos del archivo?",
+    confirm_delete: "¿Borrar «{name}» para siempre?",
+    moved_archive: "Movida al archivo",
+    restored: "{n} foto(s) recuperada(s)",
+    to_archive: "Mover al archivo",
+    archive_info: "{n} fotos · {size}",
+    confirm_clear: "¿Mover todas las fotos al archivo?\nPuedes recuperarlas allí en cualquier momento.",
     port_title: "Versión portátil (memoria USB)",
     port_text: "Copia esta carpeta del programa a una memoria USB e inicia Foto-Uploader.exe en cualquier PC con Windows: tus fotos, ajustes y la clave de desarrollador se quedan en la memoria. Para que funcione en PC sin la configuración de Garmin, copia una vez el Garmin SDK a la carpeta del programa (unos 300–700 MB).",
     port_btn: "Copiar el Garmin SDK a la carpeta del programa",
@@ -491,7 +557,6 @@ const I18N = {
     small_title: "Para un zoom 4× nítido, la foto (o el recorte) debería tener al menos unos 1200 píxeles.", small: "pequeña", adding: "añadiendo …",
     count: "({n} de máx. {max})", over_title: "{n} foto(s) de más",
     over_text: "Solo las primeras {max} van al reloj (las atenuadas al final no). Quita fotos o sube el máximo en «Ajustes»: más fotos hacen la app más grande.",
-    confirm_clear: "¿Quitar todas las fotos de la lista?\n(Tus originales en otros lugares se conservan, por supuesto.)",
     samples_added: "{n} fotos de ejemplo añadidas", no_images: "No se encontraron fotos: usa JPG, PNG, WEBP o HEIC.", saved: "Guardado",
     setup_done: "Configuración completada: ya puedes enviar fotos al reloj.",
     connected: "Conectado: {name}", multi: "{n} dispositivos Garmin: conecta solo uno", not_connected: "Reloj no conectado: conéctalo por USB",
@@ -508,6 +573,20 @@ const I18N = {
     reconnected: "Conectado de nuevo", offline: "Sin conexión con el Foto-Uploader: ¿sigue abierto el programa?"
   },
   fr: {
+    archive: "Archives",
+    archive_text: "Les photos que tu retires de la liste sont gardées ici, avec leur recadrage. Tu peux les récupérer ou les supprimer définitivement. Elles sont dans le dossier « archive » à côté du programme (sur la clé USB pour la version portable).",
+    archive_empty: "Les archives sont vides.",
+    restore: "Récupérer",
+    restore_all: "Tout récupérer",
+    delete_forever: "Supprimer",
+    empty_archive: "Vider les archives",
+    confirm_empty: "Supprimer définitivement toutes les photos des archives ?",
+    confirm_delete: "Supprimer « {name} » définitivement ?",
+    moved_archive: "Déplacée dans les archives",
+    restored: "{n} photo(s) récupérée(s)",
+    to_archive: "Déplacer dans les archives",
+    archive_info: "{n} photos · {size}",
+    confirm_clear: "Déplacer toutes les photos dans les archives ?\nTu peux les récupérer à tout moment.",
     port_title: "Version portable (clé USB)",
     port_text: "Copie ce dossier du programme sur une clé USB et lance Foto-Uploader.exe sur n'importe quel PC Windows – tes photos, réglages et la clé développeur restent sur la clé. Pour que cela fonctionne sur des PC sans configuration Garmin, copie une fois le Garmin SDK dans le dossier du programme (environ 300–700 Mo).",
     port_btn: "Copier le Garmin SDK dans le dossier du programme",
@@ -542,7 +621,6 @@ const I18N = {
     small_title: "Pour un zoom 4× net, la photo (ou le recadrage) devrait faire au moins environ 1200 pixels.", small: "petite", adding: "ajout …",
     count: "({n} sur {max} max.)", over_title: "{n} photo(s) en trop",
     over_text: "Seules les {max} premières vont sur la montre (pas celles estompées à la fin). Retire des photos ou augmente le maximum dans « Réglages » – plus de photos rendent l'app plus grande.",
-    confirm_clear: "Retirer toutes les photos de la liste ?\n(Tes originaux ailleurs sont bien sûr conservés.)",
     samples_added: "{n} photos d'exemple ajoutées", no_images: "Aucune photo trouvée – utilise JPG, PNG, WEBP ou HEIC.", saved: "Enregistré",
     setup_done: "Configuration terminée – tu peux maintenant envoyer des photos sur la montre.",
     connected: "Connectée : {name}", multi: "{n} appareils Garmin – n'en branche qu'un seul", not_connected: "Montre non connectée – branche-la en USB",
@@ -618,6 +696,7 @@ const watchUrl = (p, scale, crop) =>
 async function loadPhotos() {
   const d = await api("/api/photos");
   photos = d.photos; maxPhotos = d.max;
+  $("archiveCount").textContent = d.archived ? "(" + d.archived + ")" : "";
   renderPhotos();
 }
 
@@ -635,7 +714,7 @@ function renderPhotos() {
       : `<div class="pic orig"><img alt=""></div>`;
     el.innerHTML = `${pic}
       <span class="num">${i + 1}</span>
-      <button class="del" title="${t("remove")}">×</button>
+      <button class="del" title="${t("to_archive")}">×</button>
       <div class="moves"><button data-m="-1" title="${t("move_fwd")}">▲</button><button data-m="1" title="${t("move_back")}">▼</button></div>
       ${p.crop ? `<span class="badge">${t("cropped")}</span>` : ""}
       <button class="cut">✂ ${t("crop")}</button>
@@ -712,9 +791,47 @@ async function move(from, to) {
 }
 
 async function removePhoto(name) {
-  try { await post("/api/delete", { names: [name] }); } catch (e) { toast(e.message); }
+  try { await post("/api/delete", { names: [name] }); toast(t("moved_archive"), 2000); } catch (e) { toast(e.message); }
   loadPhotos();
 }
+
+async function openArchive() {
+  const d = await api("/api/archive");
+  $("archive").classList.remove("hidden");
+  $("arInfo").textContent = d.items.length ? t("archive_info", { n: d.items.length, size: kb(d.size) }) : "";
+  $("arEmpty").classList.toggle("hidden", d.items.length > 0);
+  $("arRestoreAll").disabled = $("arDeleteAll").disabled = d.items.length === 0;
+  const grid = $("arGrid");
+  grid.innerHTML = "";
+  d.items.forEach(p => {
+    const el = document.createElement("div");
+    el.className = "ph ar";
+    el.innerHTML = `<div class="pic orig"><img alt=""></div>
+      ${p.crop ? `<span class="badge" style="bottom:auto;top:7px">${t("cropped")}</span>` : ""}
+      <div class="meta"><div class="n"></div><div class="d"></div></div>
+      <div class="acts"><button class="r">${t("restore")}</button><button class="x danger">${t("delete_forever")}</button></div>`;
+    el.querySelector("img").src = "/api/thumb?from=archive&name=" + encodeURIComponent(p.name) + "&v=" + p.v;
+    el.querySelector(".n").textContent = p.label;
+    el.querySelector(".d").textContent = (p.dims ? p.dims[0] + " × " + p.dims[1] + " · " : "") + kb(p.size);
+    el.querySelector(".r").onclick = () => archiveAction("restore", { names: [p.name] });
+    el.querySelector(".x").onclick = () => { if (confirm(t("confirm_delete", { name: p.label }))) archiveAction("delete", { names: [p.name] }); };
+    grid.appendChild(el);
+  });
+}
+async function archiveAction(what, body) {
+  try {
+    const r = await post("/api/archive/" + what, body);
+    if (what === "restore") toast(t("restored", { n: r.count }), 2500);
+  } catch (e) { toast(e.message); }
+  await loadPhotos();
+  openArchive();
+}
+$("archiveBtn").onclick = openArchive;
+$("arClose").onclick = () => $("archive").classList.add("hidden");
+$("archive").addEventListener("click", (e) => { if (e.target === $("archive")) $("archive").classList.add("hidden"); });
+$("arRestoreAll").onclick = () => archiveAction("restore", { all: true });
+$("arDeleteAll").onclick = () => { if (confirm(t("confirm_empty"))) archiveAction("delete", { all: true }); };
+$("arOpen").onclick = () => post("/api/open", { what: "archive" }).catch(e => toast(e.message));
 
 $("clearAll").onclick = async () => {
   if (!confirm(t("confirm_clear"))) return;

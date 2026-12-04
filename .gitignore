@@ -23,3 +23,4 @@ packaging/icon.ico
 *.spec
 # Copied Garmin SDK (portable mode) - never commit, Garmin license
 ConnectIQ/
+archive/

@@ -28,7 +28,7 @@ Le programme et les textes de la montre existent en **français, anglais, allema
 ## Version portable (clé USB)
 
 1. Télécharge **`Foto-Uploader-portable.zip`** dans les [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) et décompresse-le sur une clé USB.
-2. Lance **`Foto-Uploader.exe`** depuis la clé. Les photos, les réglages et la clé développeur sont enregistrés sur la clé.
+2. Lance **`Foto-Uploader.exe`** depuis la clé. Les photos, les archives, les réglages et la clé développeur sont enregistrés sur la clé.
 3. Pour l'utiliser sur des PC sans configuration Garmin : sur un PC où le Garmin SDK est configuré, ouvre **Réglages → Version portable** et clique sur **Copier le Garmin SDK dans le dossier du programme** (une fois, environ 300–700 Mo). Ensuite la clé fonctionne sur n'importe quel PC Windows.
 
 Ne copie le Garmin SDK que pour ton propre usage – ne partage pas une clé ou un dossier qui le contient.
@@ -40,6 +40,7 @@ Ne copie le Garmin SDK que pour ton propre usage – ne partage pas une clé ou 
   - **Vue montre :** chaque photo est affichée comme sur l'écran rond avec ses 64 couleurs.
   - **Recadrage** avec aperçu de la montre en direct. Le cercle jaune montre ce qui est visible sur la montre. L'original reste inchangé.
   - Sept photos d'exemple pour essayer, chargées en un clic.
+  - **Archives :** les photos retirées vont dans les archives (avec leur recadrage) – tu peux les récupérer ou les supprimer définitivement.
   - Détecte automatiquement si la montre est branchée en USB et prévient si le modèle ne correspond pas.
   - Un clic traite les photos, crée l'app et la copie sur la montre.
   - Si la montre n'est pas encore branchée, le programme attend qu'elle soit détectée.

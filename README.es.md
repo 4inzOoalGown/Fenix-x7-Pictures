@@ -28,7 +28,7 @@ El programa y los textos del reloj están en **español, inglés, alemán y fran
 ## Versión portátil (memoria USB)
 
 1. Descarga **`Foto-Uploader-portable.zip`** en [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) y descomprímelo en una memoria USB.
-2. Inicia **`Foto-Uploader.exe`** desde la memoria. Las fotos, los ajustes y la clave de desarrollador se guardan en la memoria.
+2. Inicia **`Foto-Uploader.exe`** desde la memoria. Las fotos, el archivo, los ajustes y la clave de desarrollador se guardan en la memoria.
 3. Para usarla en PC sin la configuración de Garmin: en un PC con el Garmin SDK configurado, abre **Ajustes → Versión portátil** y pulsa **Copiar el Garmin SDK a la carpeta del programa** (una vez, unos 300–700 MB). Después la memoria funciona en cualquier PC con Windows.
 
 Copia el Garmin SDK solo para tu propio uso: no compartas una memoria o carpeta que lo contenga.
@@ -40,6 +40,7 @@ Copia el Garmin SDK solo para tu propio uso: no compartas una memoria o carpeta 
   - **Vista del reloj:** cada foto se muestra como se verá en la pantalla redonda con sus 64 colores.
   - **Recorte** con vista previa del reloj en directo. El círculo amarillo muestra lo que se ve en el reloj. El original no cambia.
   - Siete fotos de ejemplo para probar, cargadas con un clic.
+  - **Archivo:** las fotos que quitas van a un archivo (con su recorte); puedes recuperarlas o borrarlas para siempre.
   - Detecta automáticamente si el reloj está conectado por USB y avisa si el modelo no coincide.
   - Un clic procesa las fotos, crea la app y la copia al reloj.
   - Si el reloj aún no está conectado, el programa espera hasta detectarlo.

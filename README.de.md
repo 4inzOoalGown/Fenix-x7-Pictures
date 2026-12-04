@@ -28,7 +28,7 @@ Das Programm und die Texte auf der Uhr gibt es auf **Deutsch, Englisch, Spanisch
 ## Portable Version (USB-Stick)
 
 1. **`Foto-Uploader-portable.zip`** unter [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) herunterladen und auf einen USB-Stick entpacken.
-2. **`Foto-Uploader.exe`** vom Stick starten. Bilder, Einstellungen und der Developer Key werden auf dem Stick gespeichert.
+2. **`Foto-Uploader.exe`** vom Stick starten. Bilder, Archiv, Einstellungen und der Developer Key werden auf dem Stick gespeichert.
 3. Damit es auch an PCs ohne Garmin-Einrichtung funktioniert: an einem PC mit eingerichtetem Garmin SDK **Einstellungen → Portable Version** öffnen und **Garmin SDK in den Programmordner kopieren** klicken (einmalig, ca. 300–700 MB). Danach läuft der Stick an jedem Windows-PC.
 
 Das Garmin SDK nur für dich selbst kopieren – einen Stick oder Ordner mit dem SDK bitte nicht weitergeben.
@@ -40,6 +40,7 @@ Das Garmin SDK nur für dich selbst kopieren – einen Stick oder Ordner mit dem
   - **Uhr-Ansicht:** Jedes Bild wird so angezeigt, wie es auf dem runden Display mit seinen 64 Farben aussieht.
   - **Zuschneiden** mit Live-Vorschau der Uhr. Der gelbe Kreis zeigt, was auf der Uhr sichtbar ist. Das Original bleibt unverändert.
   - Sieben Beispielbilder zum Ausprobieren, per Knopfdruck geladen.
+  - **Archiv:** Entfernte Bilder landen mit ihrem Zuschnitt im Archiv – zurückholen oder endgültig löschen.
   - Erkennt automatisch, ob die Uhr per USB angeschlossen ist, und warnt bei einem falschen Modell.
   - Ein Klick verarbeitet die Bilder, baut die App und kopiert sie auf die Uhr.
   - Ist die Uhr noch nicht angesteckt, wartet das Programm, bis sie erkannt wird.
