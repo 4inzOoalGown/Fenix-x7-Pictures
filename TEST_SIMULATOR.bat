@@ -3,8 +3,6 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 title Photo Gallery - Test im Simulator
 
-rem Startet den Garmin Connect IQ Simulator (Teil des SDK) und laedt
-rem bin\PhotoGallery.prg. Vorher BUILD_APP.bat ausfuehren.
 
 set "PYEXE="
 py -3 --version >nul 2>&1

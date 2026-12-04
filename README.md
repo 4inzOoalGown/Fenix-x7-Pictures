@@ -5,15 +5,20 @@ per Tasten oder Touchscreen. Du brauchst dafür kein Smartphone, kein WLAN und k
 
 Die Bilder kommen mit dem **Foto-Uploader** auf die Uhr:
 1. Uhr per USB anstecken.
-2. Bilder ins Fenster ziehen.
+2. Bilder ins Fenster ziehen und bei Bedarf zuschneiden.
 3. „Auf die Uhr laden“ klicken.
 
-![Foto-Uploader](docs/screenshot.png)
+![Foto-Uploader: Bilder so, wie die Uhr sie zeigt](docs/screenshot.png)
+
+![Zuschneiden mit Live-Vorschau der Uhr](docs/zuschneiden.png)
 
 ## Funktionen
 
 - **Foto-Uploader** (Windows, läuft im Browser):
   - Bilder per Drag & Drop hinzufügen, sortieren und entfernen. Unterstützt werden JPG, PNG, WEBP und HEIC.
+  - **Uhr-Ansicht:** Jedes Bild wird so angezeigt, wie es auf dem runden Display mit seinen 64 Farben aussieht.
+  - **Zuschneiden** mit Live-Vorschau der Uhr. Der gelbe Kreis zeigt, was auf der Uhr sichtbar ist. Das Original bleibt unverändert.
+  - Sieben Beispielbilder zum Ausprobieren, per Knopfdruck geladen.
   - Erkennt automatisch, ob die Uhr per USB angeschlossen ist, und warnt bei einem falschen Modell.
   - Ein Klick verarbeitet die Bilder, baut die App und kopiert sie auf die Uhr.
   - Ist die Uhr noch nicht angesteckt, wartet das Programm, bis sie erkannt wird.
@@ -22,6 +27,7 @@ Die Bilder kommen mit dem **Foto-Uploader** auf die Uhr:
 - **App auf der Uhr:**
   - Bilder durchblättern mit UP/DOWN oder Wischen.
   - Zoom 1× bis 4×: Die Zoomstufen werden aus den Originalfotos berechnet und sind deshalb scharf.
+  - **Doppeltippen** zoomt auf die angetippte Stelle. Daneben gibt es die Tasten +/− am Display und START/UP/DOWN.
   - Bildausschnitt verschieben mit Tasten, Wischen oder Ziehen mit dem Finger.
   - Diashow und Bildinfo.
   - Bildaufbereitung für das 64-Farben-MIP-Display: Sättigung, Kontrast, Schärfen, Dithering.
@@ -59,6 +65,19 @@ Die erste Erstellung mit Zoom dauert einige Minuten. Mit der Einstellung „bis 
 Die alten Einzelskripte `BUILD_APP.bat`, `INSTALL_APP.bat` und `TEST_SIMULATOR.bat` funktionieren weiterhin. Die ausführliche
 Anleitung mit Bedienung der Uhr, allen Einstellungen und Fehlerbehebung steht in [`README_DE.txt`](README_DE.txt).
 
+## Bedienung auf der Uhr
+
+| | Tasten | Touchscreen |
+|---|---|---|
+| Nächstes / vorheriges Bild | DOWN / UP | nach links / rechts wischen |
+| Vergrößern | START, dann UP | doppeltippen (zoomt auf die Stelle) oder (+) |
+| Verkleinern | DOWN (unter 1,5× zurück zur Normalansicht) | (−), oder doppeltippen bei größter Stufe |
+| Ausschnitt verschieben | START wechselt zu Hoch/Runter bzw. Links/Rechts | mit dem Finger ziehen oder wischen |
+| Zurück zur Normalansicht | BACK | |
+| Bildinfo, Diashow | UP gedrückt halten | |
+
+Zoomen mit zwei Fingern ist nicht möglich, weil Garmin-Uhren keine Mehrfinger-Gesten an Apps weitergeben.
+
 ## Wie es funktioniert
 
 Connect-IQ-Apps können keine beliebigen Bilddateien vom Speicher der Uhr lesen. Deshalb werden die Fotos beim
@@ -77,6 +96,7 @@ Die Uhr lädt immer nur die sichtbaren Kacheln. So bleibt der Speicherbedarf kle
 | `tools/install_app.ps1` | Uhr erkennen und App per USB (MTP) nach `GARMIN\Apps` kopieren |
 | `source/*.mc` | die App auf der Uhr (Monkey C) |
 | `einstellungen.ini` | Einstellungen |
+| `beispielbilder/` | Beispielbilder |
 
 ## Datenschutz
 
@@ -85,6 +105,10 @@ sendet nichts ins Internet. Ins Internet geht nur die einmalige Installation der
 
 Die Ordner `photos/`, `resources/photos/`, `vorschau/`, `bin/` und `developer_key/` sind per `.gitignore` vom Repository
 ausgeschlossen. **Den Developer Key niemals hochladen oder weitergeben.**
+
+## Beispielbilder
+
+Die Landschaften in `beispielbilder/` sind per Programm erzeugt, es sind keine Fotos. Sie stehen wie der Code unter der MIT-Lizenz.
 
 ## Lizenz
 

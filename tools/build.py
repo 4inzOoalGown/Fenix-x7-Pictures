@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Photo Gallery fuer Garmin Fenix 7X / 7 - Bildverarbeitung, Zoomkacheln und Build.
-
-Wird normalerweise von BUILD_APP.bat gestartet. Ablauf:
-  1. Einstellungen lesen
-  2. Python-Pakete pruefen (Pillow)
-  3. Bilder aus photos/ lesen, sortieren, pruefen
-  4. Connect IQ SDK und Geraeteprofil suchen, Grenzwerte auslesen
-  5. Bilder fuer das 64-Farben-Display optimieren, Zoomkacheln erzeugen,
-     Ressourcen ablegen und den Zoom pixelgenau selbst testen
-  6. Developer Key pruefen bzw. erzeugen
-  7. App kompilieren (monkeyc)
-  8. Groesse pruefen, ggf. Bilder verkleinern und erneut kompilieren
-
-Optionen:
-  --nur-bilder   Nur Bilder verarbeiten (ohne SDK, ohne Kompilieren)
-"""
+"""Photo Gallery fuer Garmin Fenix 7X / 7 - Bildverarbeitung, Zoomkacheln und Build."""
 
 import sys
 
@@ -38,17 +21,16 @@ import site
 import subprocess
 from pathlib import Path
 
-try:  # Umlaute auch bei umgeleiteter Ausgabe nicht abstuerzen lassen
+try:
     sys.stdout.reconfigure(errors="replace")
     sys.stderr.reconfigure(errors="replace")
 except Exception:
     pass
 
-# ---------------------------------------------------------------------------
 # Feste Werte
-# ---------------------------------------------------------------------------
 PROJECT = Path(__file__).resolve().parent.parent
 PHOTOS_DIR = PROJECT / "photos"
+CROP_FILE = PHOTOS_DIR / ".zuschnitt.json"
 RES_PHOTOS_DIR = PROJECT / "resources" / "photos"
 ICON_FILE = PROJECT / "resources" / "drawables" / "launcher_icon.png"
 ICON_MASTER = PROJECT / "tools" / "icon_master.png"
@@ -63,18 +45,15 @@ SETTINGS_FILE = PROJECT / "einstellungen.ini"
 
 MANIFEST = PROJECT / "manifest.xml"
 
-# Unterstuetzte Geraete (Einstellung 'geraet'). Die Bildschirmgroesse wird
-# moeglichst aus dem installierten SDK gelesen; die Werte hier sind nur
-# Rueckfallwerte, falls das Geraeteprofil nicht lesbar ist.
 DEVICES = {
     "fenix7x": {"name": "Fenix 7X", "screen": (280, 280), "match": r"f.nix\s*7\s*x"},
     "fenix7": {"name": "Fenix 7", "screen": (260, 260), "match": r"f.nix\s*7"},
 }
 FALLBACK_ICON = (40, 40)
-DEVICE_ID = "fenix7x"      # wird in main() aus den Einstellungen gesetzt
+DEVICE_ID = "fenix7x"
 DEVICE_NAME = "Fenix 7X"
 SUPPORTED_EXT = (".png", ".jpg", ".jpeg")
-MAX_SOURCE_PIXELS = 250_000_000  # Schutz gegen riesige/defekte Dateien
+MAX_SOURCE_PIXELS = 250_000_000
 MAX_NAME_LEN = 18
 MIN_SCALE_FACTOR = 0.5
 MAX_SHRINK_ROUNDS = 3
@@ -84,9 +63,7 @@ class BuildError(Exception):
     """Fehler mit verstaendlicher deutscher Meldung."""
 
 
-# ---------------------------------------------------------------------------
 # Ausgabe
-# ---------------------------------------------------------------------------
 def say(text=""):
     print(text, flush=True)
 
@@ -113,9 +90,7 @@ def info(text):
         say("  " + line)
 
 
-# ---------------------------------------------------------------------------
 # Einstellungen
-# ---------------------------------------------------------------------------
 DEFAULTS = {
     "geraet": "fenix7x",
     "zoom": "ja",
@@ -188,7 +163,6 @@ def load_settings():
     levels = []
     if zoom:
         text = raw["zoom_stufen"].strip()
-        # "1.5, 2, 3, 4" (Punkt als Dezimalzeichen) oder "1,5; 2; 3; 4"
         parts = text.split(";") if ";" in text else re.split(r",\s*|\s+", text)
         for part in parts:
             part = part.strip().lower().rstrip("x").strip()
@@ -223,9 +197,7 @@ def load_settings():
     }
 
 
-# ---------------------------------------------------------------------------
 # Python-Pakete
-# ---------------------------------------------------------------------------
 def ensure_package(module, pip_name):
     try:
         return importlib.import_module(module)
@@ -243,7 +215,6 @@ def ensure_package(module, pip_name):
     except OSError:
         ok = False
     if ok:
-        # Benutzer-Paketordner kann erst jetzt entstanden sein.
         try:
             user_site = site.getusersitepackages()
             if os.path.isdir(user_site) and user_site not in sys.path:
@@ -263,9 +234,7 @@ def ensure_package(module, pip_name):
         "Danach BUILD_APP.bat erneut starten.".format(pip_name))
 
 
-# ---------------------------------------------------------------------------
 # Bilder suchen
-# ---------------------------------------------------------------------------
 def natural_key(name):
     parts = re.split(r"(\d+)", name.lower())
     return [int(p) if p.isdigit() else p for p in parts]
@@ -306,9 +275,7 @@ def find_photos(max_count):
     return files
 
 
-# ---------------------------------------------------------------------------
 # SDK und Geraeteprofil
-# ---------------------------------------------------------------------------
 def ciq_homes():
     homes = []
     override = os.environ.get("PG_CIQ_HOME")
@@ -418,8 +385,6 @@ def _parse_color(v):
 
 
 def read_device_profile(device_dir):
-    """Liest Bildschirmgroesse, Speichergrenze, Icon-Groesse und Farbpalette
-    aus dem installierten Geraeteprofil. Unbekanntes bleibt None."""
     prof = {"screen": None, "memory": None, "icon": None, "palette": None, "files": []}
     if device_dir is None:
         return prof
@@ -463,19 +428,16 @@ def read_device_profile(device_dir):
 
 
 def default_palette():
-    # 64 Farben = je 4 Stufen fuer Rot, Gruen, Blau (2 Bit pro Kanal).
     levels = (0x00, 0x55, 0xAA, 0xFF)
     return [(r << 16) | (g << 8) | b for r in levels for g in levels for b in levels]
 
 
-# ---------------------------------------------------------------------------
 # Bildverarbeitung
-# ---------------------------------------------------------------------------
 def target_size(w, h, screen, mode, upscale, factor):
     sw, sh = screen
     diameter = min(sw, sh)
-    s_circle = diameter / math.hypot(w, h)          # ganzes Bild im Kreis
-    s_box = min(sw / w, sh / h)                       # Bild fuellt das Quadrat
+    s_circle = diameter / math.hypot(w, h)
+    s_box = min(sw / w, sh / h)
     if mode == "kreis":
         s = s_circle
     elif mode == "voll":
@@ -491,7 +453,6 @@ def target_size(w, h, screen, mode, upscale, factor):
 
 
 def safe_display_name(path):
-    # Reihenfolge-Praefix des Foto-Uploaders ("03_Urlaub") nicht anzeigen
     name = re.sub(r"^\d{1,3}_(?=.)", "", path.stem)
     out = []
     for ch in name:
@@ -505,6 +466,61 @@ def safe_display_name(path):
     if len(s) > MAX_NAME_LEN:
         s = s[:MAX_NAME_LEN - 2] + ".."
     return s
+
+
+def crop_key(path):
+    return re.sub(r"^\d{1,3}_(?=.)", "", Path(path).name)
+
+
+def valid_crop(c):
+    if not isinstance(c, dict):
+        return None
+    try:
+        x, y, w, h = (float(c[k]) for k in ("x", "y", "w", "h"))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (x, y, w, h)):
+        return None
+    x, y = min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)
+    w, h = min(w, 1.0 - x), min(h, 1.0 - y)
+    if w < 0.01 or h < 0.01:
+        return None
+    if x < 1e-4 and y < 1e-4 and w > 0.9999 and h > 0.9999:
+        return None
+    return {"x": x, "y": y, "w": w, "h": h}
+
+
+def load_crops():
+    if not CROP_FILE.is_file():
+        return {}
+    try:
+        data = json.loads(CROP_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        warn("photos/.zuschnitt.json ist nicht lesbar - Bilder werden ohne Zuschnitt verwendet.")
+        return {}
+    out = {}
+    if isinstance(data, dict):
+        for k, v in data.items():
+            c = valid_crop(v)
+            if c:
+                out[str(k)] = c
+    return out
+
+
+def apply_crop(im, crop):
+    if not crop:
+        return im
+    W, H = im.size
+    x0 = int(round(crop["x"] * W))
+    y0 = int(round(crop["y"] * H))
+    x1 = int(round((crop["x"] + crop["w"]) * W))
+    y1 = int(round((crop["y"] + crop["h"]) * H))
+    x0, y0 = min(max(0, x0), W - 1), min(max(0, y0), H - 1)
+    x1, y1 = min(max(x0 + 8, x1), W), min(max(y0 + 8, y1), H)
+    return im.crop((x0, y0, x1, y1))
+
+
+CROPS = {}
 
 
 def load_image(Image, ImageOps, path):
@@ -528,6 +544,9 @@ def load_image(Image, ImageOps, path):
         im = ImageOps.exif_transpose(im)
     except Exception:
         pass
+    crop = CROPS.get(crop_key(path))
+    if crop:
+        im = apply_crop(im, crop)
     return im, None
 
 
@@ -536,7 +555,7 @@ def to_rgb(Image, im):
         im = im.convert("F").point(lambda v: v / 256.0).convert("L")
     if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
         im = im.convert("RGBA")
-        bg = Image.new("RGBA", im.size, (0, 0, 0, 255))  # Transparenz -> schwarz
+        bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
         im = Image.alpha_composite(bg, im)
     return im.convert("RGB")
 
@@ -545,14 +564,13 @@ def make_palette_image(Image, palette):
     flat = []
     for c in palette:
         flat += [(c >> 16) & 255, (c >> 8) & 255, c & 255]
-    flat += flat[:3] * (256 - len(palette))  # Rest mit erster Farbe auffuellen
+    flat += flat[:3] * (256 - len(palette))
     pal = Image.new("P", (1, 1))
     pal.putpalette(flat)
     return pal
 
 
 class Pipeline:
-    """Gemeinsame Einstellungen fuer Skalieren, Verbessern und Farbreduktion."""
 
     def __init__(self, PIL, settings, palette):
         Image, ImageOps, ImageEnhance, ImageFilter = PIL
@@ -566,8 +584,6 @@ class Pipeline:
         self.pal_img = make_palette_image(Image, palette)
 
     def render(self, rgb, size):
-        """Skaliert aus dem ORIGINAL auf 'size', verbessert und reduziert auf die
-        Geraetefarben. Ergebnis: RGB-Bild, das nur Geraetefarben enthaelt."""
         s = self.settings
         im = rgb.resize(size, self.resample, reducing_gap=3.0)
         if abs(s["farbsaettigung"] - 1.0) > 1e-3:
@@ -591,8 +607,7 @@ def zoom_label(z):
 
 
 def tile_rect(i, j, tile, ox, oy, wz, hz):
-    """Bereich (im gezoomten Bild) der Kachel in Spalte i, Zeile j.
-    Muss exakt zur Berechnung in GalleryView.drawZoomed() passen."""
+    """Bereich (im gezoomten Bild) der Kachel in Spalte i, Zeile j."""
     x0 = max(i * tile, ox) - ox
     y0 = max(j * tile, oy) - oy
     x1 = min((i + 1) * tile, ox + wz) - ox
@@ -601,11 +616,7 @@ def tile_rect(i, j, tile, ox, oy, wz, hz):
 
 
 def grid_for(length, tile):
-    """Kachelraster fuer eine Bildkante: Die Bildmitte liegt genau auf einer
-    Rasterlinie, damit die Bildmitte beim Zoomen exakt angezeigt werden kann.
-    Gibt (Anzahl Kacheln, Rand vor dem Bild) zurueck. Der Rand ist immer
-    kleiner als eine Kachel, es entstehen also keine leeren Kacheln."""
-    half = -(-((length + 1) // 2) // tile)       # Kacheln je Bildhaelfte
+    half = -(-((length + 1) // 2) // tile)
     return 2 * half, half * tile - length // 2
 
 
@@ -629,7 +640,6 @@ def make_zoom_levels(pipe, rgb, base_size, levels, tile, num):
                 crop.save(str(RES_PHOTOS_DIR / (name + ".png")), "PNG", optimize=True)
                 est += pipe.estimate_bytes(crop)[0]
                 tiles.append("Z{:02d}_{}_{:02d}".format(num, li, k))
-        # Selbsttest: die Kacheln muessen das Zoombild lueckenlos und exakt abdecken
         from PIL import ImageChops
         if ImageChops.difference(check, zoomed).getbbox() is not None:
             raise BuildError("Interner Fehler: Zoomkacheln decken das Bild nicht exakt ab "
@@ -646,7 +656,6 @@ def process_images(PIL, files, settings, screen, palette, factor):
     tile = screen[0] // 2
 
     RES_PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-    # Nur die eigenen, frueher erzeugten Dateien entfernen.
     for old in RES_PHOTOS_DIR.iterdir():
         if old.is_file() and (re.fullmatch(r"(photo\d+|z\d+_\d+_\d+)\.png", old.name)
                               or old.name == "photos.xml"):
@@ -689,11 +698,7 @@ def process_images(PIL, files, settings, screen, palette, factor):
 
 def write_resources(entries):
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-             "<!-- AUTOMATISCH ERZEUGT von tools/build.py - nicht von Hand aendern. -->",
-             "<!-- Die Bilder sind bereits auf die Geraete-Farbpalette reduziert, -->",
-             "<!-- deshalb wird beim Kompilieren kein weiteres Dithering angewendet. -->",
-             "<!-- PhotoNN = Bild in normaler Groesse, ZNN_S_KK = Zoomkachel -->",
-             "<!-- (Bild NN, Zoomstufe S, Kachel KK). -->",
+             "<!-- Automatisch erzeugt von tools/build.py -->",
              "<drawables>"]
     for e in entries:
         lines.append('    <bitmap id="{}" filename="{}" dithering="none" />'.format(e["id"], e["res"]))
@@ -727,10 +732,9 @@ def write_photo_data(entries, settings, screen):
                 "        }}".format(k=idx * 100 + li, w=z["size"][0], h=z["size"][1],
                                     c=z["cols"], r=z["rows"], ox=z["ox"], oy=z["oy"],
                                     ids=tile_ids))
-    zoom_fn = "\n".join(branches) if branches else "        // Zoom ist ausgeschaltet."
+    zoom_fn = "\n".join(branches) if branches else ""
 
-    src = """// AUTOMATISCH ERZEUGT von tools/build.py - nicht von Hand aendern.
-// Wird bei jedem Start von BUILD_APP.bat neu geschrieben.
+    src = """// Automatisch erzeugt von tools/build.py
 
 import Toybox.Lang;
 
@@ -739,11 +743,8 @@ module PhotoData {{
     const SLIDESHOW_MS = {ms};
     const SHOW_INFO_AT_START = {info};
 
-    // Touch-Schaltflaechen + / - nach dieser Zeit ausblenden (0 = nie).
     const CONTROLS_HIDE_MS = {hide_ms};
 
-    // Displaygroesse, fuer die die Zoomkacheln erzeugt wurden,
-    // und Kachelgroesse (halbe Displaybreite).
     const SCREEN = {screen};
     const TILE = {tile};
 
@@ -767,14 +768,11 @@ module PhotoData {{
         return [{heights}];
     }}
 
-    // Anzeigenamen der Zoomstufen; Eintrag 0 = 1x (normale Ansicht).
     function getZoomLabels() {{
         return [{labels}];
     }}
 
-    // Zoomstufe lvl (1, 2, ...) von Bild img (0, 1, ...):
-    // [Breite, Hoehe, Spalten, Zeilen, Rand links, Rand oben, [Kachel-IDs zeilenweise]]
-    // Es wird nur die Liste der angefragten Stufe erzeugt (spart Speicher).
+    // [Breite, Hoehe, Spalten, Zeilen, Rand x, Rand y, Kachel-IDs]
     function getZoomLevel(img, lvl) {{
         var k = img * 100 + lvl;
 {zoom_fn}
@@ -789,8 +787,6 @@ module PhotoData {{
 
 
 def compose_view(Image, entry, zoom_index, vx, vy, screen, cache=None):
-    """Setzt einen Bildausschnitt genau so aus Kacheln zusammen, wie es die
-    Uhr tut (gleiche Rechnung wie GalleryView.drawZoomed)."""
     z = entry["zooms"][zoom_index]
     num = int(entry["id"][5:])
     S, t = screen[0], screen[0] // 2
@@ -829,11 +825,6 @@ def place_view(target, size, S, t):
 
 
 def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
-    """Prueft fuer jedes Bild und jede Zoomstufe alle Ausschnitts-Positionen:
-    Die aus Kacheln zusammengesetzte Ansicht muss pixelgenau dem direkt
-    berechneten Ausschnitt entsprechen. Auf dem Raster (Tasten) duerfen nie
-    mehr als 4, bei freien Positionen (Ziehen mit dem Finger) nie mehr als
-    9 Kacheln gleichzeitig noetig sein."""
     Image = PIL[0]
     from PIL import ImageChops
     S, t = screen[0], screen[0] // 2
@@ -844,8 +835,6 @@ def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
             wz, hz = z["size"]
             pw, ph = z["cols"] * t, z["rows"] * t
             ox, oy = z["ox"], z["oy"]
-            # Referenz: gezoomtes Gesamtbild aus den Kacheln (Kacheln sind
-            # verlustfrei gespeichert) auf schwarzem Raster
             full = Image.new("RGB", (pw, ph), (0, 0, 0))
             num = int(e["id"][5:])
             for j in range(z["rows"]):
@@ -865,7 +854,6 @@ def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
                     pos.append(size - S)
                 return pos
             grid = set((vx, vy) for vy in positions(ph, t) for vx in positions(pw, t))
-            # freie Positionen: krumme Schrittweite trifft alle Lagen relativ zum Raster
             free = set((vx, vy) for vy in positions(ph, 37) for vx in positions(pw, 37))
             for vx, vy in sorted(grid | free):
                     view, loaded = compose_view(Image, e, zi, vx, vy, screen, cache)
@@ -887,7 +875,6 @@ def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
 
 
 def write_previews(PIL, entries, screen):
-    """Erzeugt Vorschaubilder, wie die Bilder auf dem runden Display erscheinen."""
     Image = PIL[0]
     from PIL import ImageDraw
     PREVIEW_DIR.mkdir(exist_ok=True)
@@ -919,7 +906,6 @@ def write_previews(PIL, entries, screen):
         sheet.paste(t, (10 + (i % cols) * (sw + 10), 10 + (i // cols) * (sh + 10)))
     sheet.save(str(PREVIEW_DIR / "00_uebersicht.png"))
 
-    # Zoom-Vorschau fuer das erste Bild: Bildmitte in jeder Zoomstufe
     e = entries[0]
     if e["zooms"]:
         S, t = screen[0], screen[0] // 2
@@ -957,9 +943,7 @@ def make_icon(PIL, icon_size):
              .format(e))
 
 
-# ---------------------------------------------------------------------------
 # Developer Key
-# ---------------------------------------------------------------------------
 def ensure_developer_key(settings):
     if settings["developer_key_pfad"]:
         p = Path(settings["developer_key_pfad"])
@@ -1006,9 +990,7 @@ def ensure_developer_key(settings):
         "           .der-Datei in einstellungen.ini unter 'developer_key_pfad' eintragen.")
 
 
-# ---------------------------------------------------------------------------
 # Kompilieren
-# ---------------------------------------------------------------------------
 ERROR_HINTS = [
     (r"(invalid|unknown|not a valid|no such).{0,40}device|device.{0,40}(not found|not installed|invalid)",
      "Das Geraeteprofil fehlt im SDK. Bitte im SDK Manager unter 'Devices'\n"
@@ -1052,7 +1034,6 @@ def compile_app(monkeyc, key):
         say("    | " + l)
     if result.returncode != 0 or not PRG_FILE.is_file() or PRG_FILE.stat().st_size == 0:
         hints = []
-        # Nur die eigentlichen Fehlerzeilen auswerten (sonst die ganze Ausgabe)
         err_lines = [l for l in lines if re.search(r"error|fehler|exception", l, re.I)]
         low = "\n".join(err_lines or lines).lower()
         for pattern, hint in ERROR_HINTS:
@@ -1067,15 +1048,12 @@ def compile_app(monkeyc, key):
         raise BuildError(msg)
 
 
-# ---------------------------------------------------------------------------
 # Hauptablauf
-# ---------------------------------------------------------------------------
 def kb(n):
     return "{:,.0f} KB".format(n / 1024.0).replace(",", "'")
 
 
 def update_manifest(device_id):
-    """Traegt das gewaehlte Geraet in manifest.xml ein (nur die Produkt-ID)."""
     try:
         text = MANIFEST.read_text(encoding="utf-8")
     except OSError:
@@ -1099,7 +1077,6 @@ def too_big_message(est, settings):
 
 
 def run_simulator(settings):
-    """Startet den Connect IQ Simulator des SDK und laedt die fertige App."""
     headline("Photo Gallery im Garmin-Simulator testen ({})".format(DEVICE_NAME))
     if not PRG_FILE.is_file():
         raise BuildError("bin\\PhotoGallery.prg fehlt. Bitte zuerst BUILD_APP.bat ausfuehren.")
@@ -1175,9 +1152,11 @@ def main():
 
     step(3, total, "Bilder im Ordner 'photos' suchen")
     files = find_photos(settings["max_bilder"])
+    CROPS.clear()
+    CROPS.update(load_crops())
     info("{} Bild(er) gefunden (alphabetisch sortiert):".format(len(files)))
     for i, f in enumerate(files, 1):
-        info("  {:2d}. {}".format(i, f.name))
+        info("  {:2d}. {}{}".format(i, f.name, "  (zugeschnitten)" if crop_key(f) in CROPS else ""))
 
     step(4, total, "Garmin SDK und Geraeteprofil '{}' pruefen".format(DEVICE_ID))
     monkeyc = None if args.nur_bilder else find_monkeyc(settings)
@@ -1215,7 +1194,6 @@ def main():
         info("Speichergrenze fuer Watch-Apps: im Geraeteprofil nicht gefunden"
              + (" (kein SDK-Zugriff)." if device_dir is None else "."))
     tile = screen[0] // 2
-    # Hoechstens 9 Kacheln (3 x 3 beim Ziehen) = 2,25 Displays gleichzeitig geladen
     peak_zoom = (screen[0] * screen[1] * 9) // 4
 
     factor = 1.0
@@ -1249,7 +1227,6 @@ def main():
         if zoom_on:
             info("normale Ansicht und Tasten: ca. {}.".format(kb(screen[0] * screen[1])))
 
-        # Vorab-Pruefungen gegen Grenzwerte
         need_shrink = False
         if prof["memory"] and biggest > prof["memory"] * 0.5:
             warn("Ein Bild bzw. ein Zoom-Ausschnitt belegt mehr als die Haelfte des App-Speichers laut SDK.")
@@ -1329,7 +1306,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         say("\nAbgebrochen.")
         code = 1
-    except Exception as e:  # unerwartet: trotzdem verstaendlich melden
+    except Exception as e:
         import traceback
         headline("UNERWARTETER FEHLER")
         say("  " + "{}: {}".format(type(e).__name__, e))

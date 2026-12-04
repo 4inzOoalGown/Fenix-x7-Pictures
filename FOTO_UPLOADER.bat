@@ -3,8 +3,6 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 title Photo Gallery - Foto-Uploader
 
-rem Startet die Bedienoberflaeche im Browser (tools\uploader.py).
-rem Dieses Fenster muss offen bleiben, solange der Uploader benutzt wird.
 
 set "PYEXE="
 py -3 --version >nul 2>&1

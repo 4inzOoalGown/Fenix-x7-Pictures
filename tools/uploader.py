@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Foto-Uploader fuer die Photo Gallery (Garmin Fenix 7 / 7X).
-
-Startet einen kleinen Webserver NUR auf diesem PC (127.0.0.1) und oeffnet die
-Bedienoberflaeche im Browser. Dort kann man:
-  - Bilder per Drag & Drop hinzufuegen, sortieren und entfernen
-  - sehen, ob die Uhr per USB angeschlossen ist
-  - mit einem Klick die App bauen (tools/build.py) und auf die Uhr kopieren
-    (tools/install_app.ps1)
-
-Wird von FOTO_UPLOADER.bat gestartet. Nur Python-Standardbibliothek plus
-Pillow (das braucht build.py ohnehin).
-
-Testhilfe (nicht fuer den normalen Gebrauch):
-  PG_TEST_WATCH_DIR=<ordner>  Ordner spielt die Uhr (statt USB/PowerShell);
-                              die App wird nach <ordner>/GARMIN/Apps kopiert.
-"""
+"""Foto-Uploader fuer die Photo Gallery (Garmin Fenix 7 / 7X)."""
 
 import sys
 
@@ -52,6 +35,8 @@ PHOTOS_DIR = PROJECT / "photos"
 PREVIEW_DIR = PROJECT / "vorschau"
 STATE_DIR = PROJECT / ".uploader"
 THUMB_DIR = STATE_DIR / "thumbs"
+WATCH_DIR = STATE_DIR / "uhr"
+SAMPLES_DIR = PROJECT / "beispielbilder"
 LAST_BUILD = STATE_DIR / "letzter_build.json"
 SETTINGS_FILE = PROJECT / "einstellungen.ini"
 PRG_FILE = PROJECT / "bin" / "PhotoGallery.prg"
@@ -67,7 +52,6 @@ THUMB_SIZE = 320
 IS_WINDOWS = os.name == "nt"
 TEST_WATCH_DIR = os.environ.get("PG_TEST_WATCH_DIR", "").strip()
 
-# Einstellungen, die die Oberflaeche aendern darf (Schluessel in [galerie])
 EDITABLE = {
     "geraet": r"^(fenix7x|fenix7)$",
     "zoom": r"^(ja|nein)$",
@@ -79,9 +63,6 @@ EDITABLE = {
 }
 
 
-# ---------------------------------------------------------------------------
-# build.py als Modul laden (fuer Sortierung, Einstellungen, SDK-Suche)
-# ---------------------------------------------------------------------------
 def _load_build_module():
     spec = importlib.util.spec_from_file_location("pg_build", str(BUILD_PY))
     mod = importlib.util.module_from_spec(spec)
@@ -96,9 +77,7 @@ def log(text):
     print("  " + text, flush=True)
 
 
-# ---------------------------------------------------------------------------
 # Bilder im Ordner photos
-# ---------------------------------------------------------------------------
 _photos_lock = threading.RLock()
 PREFIX_RE = re.compile(r"^\d{1,3}_")
 
@@ -115,7 +94,6 @@ def list_photos():
 
 
 def base_name(name):
-    """Dateiname ohne Reihenfolge-Praefix ('03_Urlaub.jpg' -> 'Urlaub.jpg')."""
     return PREFIX_RE.sub("", name, count=1)
 
 
@@ -143,11 +121,6 @@ def unique_target(name):
 
 
 def renumber(order_names):
-    """Benennt die Bilder so um, dass die natuerliche Sortierung = gewuenschte Reihenfolge.
-
-    order_names: Liste der aktuellen Dateinamen in neuer Reihenfolge. Bilder, die
-    nicht in der Liste stehen, werden hinten angehaengt.
-    """
     with _photos_lock:
         current = list_photos()
         by_name = {p.name: p for p in current}
@@ -161,7 +134,6 @@ def renumber(order_names):
             plan.append((p, new))
         if all(p.name == new for p, new in plan):
             return
-        # In zwei Schritten umbenennen, damit sich Namen nicht ueberschneiden
         temps = []
         for i, (p, new) in enumerate(plan):
             tmp = PHOTOS_DIR / ".umbenennen_{:03d}{}".format(i, p.suffix.lower())
@@ -176,7 +148,6 @@ def renumber(order_names):
 
 
 def save_upload(filename, data):
-    """Speichert ein hochgeladenes Bild in photos/ (am Ende der Liste)."""
     stem, ext = clean_filename(filename)
     if ext not in DIRECT_EXT + CONVERT_EXT:
         raise ValueError("'{}' ist kein unterstuetztes Bild (PNG, JPG, WEBP, HEIC ...).".format(filename))
@@ -184,15 +155,18 @@ def save_upload(filename, data):
         raise ValueError("'{}' ist leer.".format(filename))
     with _photos_lock:
         PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-        # Vorhandene Bilder zuerst einheitlich nummerieren, damit das neue
-        # Bild sicher am Ende einsortiert wird.
         renumber([p.name for p in list_photos()])
         count = len(list_photos())
         width = 2 if count + 1 < 100 else 3
         prefix = "{:0{w}d}_".format(count + 1, w=width)
+        taken = {base_name(p.name).lower() for p in list_photos()}
+        n, base = 2, stem
+        while (base + (ext if ext in DIRECT_EXT else ".jpg")).lower() in taken:
+            base = "{}_{}".format(stem, n)
+            n += 1
+        stem = base
         if ext in DIRECT_EXT:
             target = unique_target(prefix + stem + ext)
-            # Kurz pruefen, ob Pillow das Bild lesen kann
             image_check(data, filename)
             target.write_bytes(data)
         else:
@@ -269,8 +243,182 @@ def thumbnail(name):
     return t.read_bytes()
 
 
+_crop_lock = threading.Lock()
+
+
+def load_crops():
+    if not build.CROP_FILE.is_file():
+        return {}
+    try:
+        data = json.loads(build.CROP_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_crops(crops):
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    if crops:
+        build.CROP_FILE.write_text(json.dumps(crops, indent=1, sort_keys=True), encoding="utf-8")
+    elif build.CROP_FILE.is_file():
+        build.CROP_FILE.unlink()
+
+
+def get_crop(name):
+    return build.valid_crop(load_crops().get(build.crop_key(name)))
+
+
+def set_crop(name, crop):
+    if not (PHOTOS_DIR / name).is_file():
+        raise ValueError("Bild nicht gefunden.")
+    with _crop_lock:
+        crops = load_crops()
+        c = build.valid_crop(crop) if crop else None
+        if c:
+            crops[build.crop_key(name)] = {k: round(v, 5) for k, v in c.items()}
+        else:
+            crops.pop(build.crop_key(name), None)
+        save_crops(crops)
+
+
+def forget_crops(names):
+    with _crop_lock:
+        crops = load_crops()
+        for n in names:
+            crops.pop(build.crop_key(n), None)
+        save_crops(crops)
+
+
+def parse_crop(text):
+    if not text:
+        return None
+    try:
+        x, y, w, h = (float(v) for v in text.split(","))
+    except ValueError:
+        return None
+    return build.valid_crop({"x": x, "y": y, "w": w, "h": h})
+
+
+def oriented_image(name, max_side=None):
+    Image, ImageOps = _pil()
+    p = PHOTOS_DIR / name
+    if p.parent != PHOTOS_DIR or not p.is_file():
+        return None
+    im = Image.open(str(p))
+    if max_side:
+        im.draft("RGB", (max_side, max_side))
+    im.load()
+    try:
+        im = ImageOps.exif_transpose(im)
+    except Exception:
+        pass
+    return im
+
+
+def editor_image(name, max_side=1400):
+    p = PHOTOS_DIR / name
+    if p.parent != PHOTOS_DIR or not p.is_file():
+        return None
+    st = p.stat()
+    key = hashlib.sha1("e|{}|{}|{}|{}".format(base_name(name), st.st_size, st.st_mtime_ns, max_side)
+                       .encode("utf-8")).hexdigest()[:16]
+    THUMB_DIR.mkdir(parents=True, exist_ok=True)
+    f = THUMB_DIR / (key + ".jpg")
+    if not f.is_file():
+        Image, _ = _pil()
+        im = oriented_image(name, max_side)
+        if im is None:
+            return None
+        im = build.to_rgb(Image, im)
+        im.thumbnail((max_side, max_side), Image.LANCZOS)
+        im.save(str(f), "JPEG", quality=88)
+    return f.read_bytes()
+
+
+class WatchRenderer:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cache_key = None
+        self.cache_img = None
+        self.profiles = {}
+
+    def context(self):
+        settings = build.load_settings()
+        dev = settings["geraet"]
+        if dev not in self.profiles:
+            build.DEVICE_ID = dev
+            self.profiles[dev] = build.read_device_profile(build.find_device_dir())
+        prof = self.profiles[dev]
+        screen = prof["screen"] or build.DEVICES[dev]["screen"]
+        palette = prof["palette"] or build.default_palette()
+        return settings, screen, palette
+
+    def source(self, name):
+        p = PHOTOS_DIR / name
+        st = p.stat()
+        key = (name, st.st_size, st.st_mtime_ns)
+        if key != self.cache_key:
+            Image, _ = _pil()
+            im = oriented_image(name)
+            self.cache_img = build.to_rgb(Image, im)
+            self.cache_key = key
+        return self.cache_img
+
+    def render(self, name, crop, scale=2):
+        p = PHOTOS_DIR / name
+        if p.parent != PHOTOS_DIR or not p.is_file():
+            return None
+        settings, screen, palette = self.context()
+        st = p.stat()
+        sig = json.dumps([base_name(name), st.st_size, st.st_mtime_ns, crop, scale, screen,
+                          [settings[k] for k in ("anpassung", "hochskalieren", "dithering",
+                                                 "farbsaettigung", "kontrast", "schaerfen")]],
+                         sort_keys=True)
+        key = hashlib.sha1(sig.encode("utf-8")).hexdigest()[:20]
+        WATCH_DIR.mkdir(parents=True, exist_ok=True)
+        f = WATCH_DIR / (key + ".png")
+        if f.is_file():
+            return f.read_bytes()
+        from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+        with self.lock:
+            rgb = self.source(name)
+            if crop:
+                rgb = build.apply_crop(rgb, crop)
+            tw, th = build.target_size(rgb.width, rgb.height, screen, settings["anpassung"],
+                                       settings["hochskalieren"], 1.0)
+            pipe = build.Pipeline((Image, ImageOps, ImageEnhance, ImageFilter), settings, palette)
+            q = pipe.render(rgb, (tw, th))
+        sw, sh = screen
+        canvas = Image.new("RGB", (sw, sh), (0, 0, 0))
+        canvas.paste(q, ((sw - tw) // 2, (sh - th) // 2))
+        canvas = canvas.resize((sw * scale, sh * scale), Image.NEAREST)
+        mask = Image.new("L", canvas.size, 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, canvas.width - 1, canvas.height - 1), fill=255)
+        out = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        out.paste(canvas, (0, 0), mask)
+        buf = io.BytesIO()
+        out.save(buf, "PNG", optimize=False)
+        data = buf.getvalue()
+        f.write_bytes(data)
+        return data
+
+
+renderer = WatchRenderer()
+
+
+def load_samples():
+    files = sorted(p for p in SAMPLES_DIR.glob("*") if p.suffix.lower() in DIRECT_EXT) \
+        if SAMPLES_DIR.is_dir() else []
+    if not files:
+        raise ValueError("Der Ordner 'beispielbilder' fehlt oder ist leer.")
+    for p in files:
+        save_upload(base_name(p.name), p.read_bytes())
+    return len(files)
+
+
 def photo_info():
     files = list_photos()
+    crops = {k: build.valid_crop(v) for k, v in load_crops().items()}
     out = []
     for p in files:
         st = p.stat()
@@ -288,14 +436,15 @@ def photo_info():
                 dims = [w, h]
         except Exception:
             pass
+        crop = crops.get(build.crop_key(p.name))
+        if crop and dims:
+            dims = [max(1, round(dims[0] * crop["w"])), max(1, round(dims[1] * crop["h"]))]
         out.append({"name": p.name, "label": os.path.splitext(base_name(p.name))[0],
-                    "size": st.st_size, "dims": dims, "v": int(st.st_mtime)})
+                    "size": st.st_size, "dims": dims, "v": int(st.st_mtime),
+                    "crop": crop})
     return out
 
 
-# ---------------------------------------------------------------------------
-# einstellungen.ini lesen / aendern (Kommentare bleiben erhalten)
-# ---------------------------------------------------------------------------
 def read_settings_raw():
     raw = dict(build.DEFAULTS)
     if SETTINGS_FILE.is_file():
@@ -350,7 +499,6 @@ def write_settings(changes):
             last_galerie = len(lines) - 1
         for k in reversed(missing):
             lines.insert(last_galerie + 1, "{} = {}".format(k, clean[k]))
-    # Pruefen, ob build.py die Datei noch akzeptiert, bevor sie gespeichert wird
     new_text = nl.join(lines) + nl
     backup = SETTINGS_FILE.read_bytes() if SETTINGS_FILE.is_file() else None
     SETTINGS_FILE.write_text(new_text, encoding="utf-8", newline="")
@@ -362,9 +510,6 @@ def write_settings(changes):
         raise ValueError(str(e))
 
 
-# ---------------------------------------------------------------------------
-# Voraussetzungen (Python, Pillow, SDK, Geraeteprofil, Java)
-# ---------------------------------------------------------------------------
 def check_setup():
     items = []
     try:
@@ -376,7 +521,7 @@ def check_setup():
         return {"ok": False, "items": [{"id": "settings", "ok": False,
                                         "text": "einstellungen.ini ist fehlerhaft", "help": str(e)}]}
     try:
-        import PIL  # noqa: F401
+        import PIL
         items.append({"id": "pillow", "ok": True, "text": "Python + Pillow"})
     except ImportError:
         items.append({"id": "pillow", "ok": True, "text": "Python (Pillow wird beim ersten Bild installiert)"})
@@ -404,9 +549,7 @@ def check_setup():
             "device": build.DEVICE_ID, "device_name": build.DEVICE_NAME}
 
 
-# ---------------------------------------------------------------------------
 # Uhr erkennen
-# ---------------------------------------------------------------------------
 def guess_model(name):
     n = name.lower()
     if re.search(r"f.nix\s*7\s*x", n):
@@ -452,7 +595,6 @@ def detect_watch():
 
 
 class WatchMonitor(threading.Thread):
-    """Sucht im Hintergrund nach der Uhr, solange die Oberflaeche offen ist."""
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -481,7 +623,7 @@ class WatchMonitor(threading.Thread):
             if not self.paused and time.time() - self.last_interest < 15:
                 try:
                     self.refresh_now()
-                except Exception as e:  # nie den Thread sterben lassen
+                except Exception as e:
                     with self.lock:
                         self.state["error"] = str(e)
             self.wake.wait(3.0)
@@ -491,16 +633,13 @@ class WatchMonitor(threading.Thread):
 monitor = WatchMonitor()
 
 
-# ---------------------------------------------------------------------------
 # Auftrag: App bauen und auf die Uhr kopieren
-# ---------------------------------------------------------------------------
 def inputs_fingerprint():
-    """Aendert sich, sobald Bilder, Einstellungen oder Programmcode sich aendern."""
     h = hashlib.sha256()
     for p in list_photos():
         st = p.stat()
         h.update("{}|{}|{}\n".format(p.name, st.st_size, st.st_mtime_ns).encode("utf-8"))
-    for p in [SETTINGS_FILE, BUILD_PY, PROJECT / "manifest.xml"] + \
+    for p in [SETTINGS_FILE, BUILD_PY, PROJECT / "manifest.xml", build.CROP_FILE] + \
             sorted((PROJECT / "source").glob("*.mc")):
         if p.name == "PhotoData.mc":
             continue
@@ -515,7 +654,7 @@ class Job:
         self.install = install
         self.force_build = force_build
         self.lines = []
-        self.phase = "start"          # build, wait_watch, install, done, error, cancelled
+        self.phase = "start"
         self.step = 0
         self.total = 8
         self.step_text = ""
@@ -541,7 +680,6 @@ class Job:
                     "lines": self.lines[since:], "line_count": len(self.lines),
                     "elapsed": round((self.finished or time.time()) - self.started)}
 
-    # ---- Ablauf
     def run(self):
         try:
             if not self.cancel_flag.is_set():
@@ -694,16 +832,13 @@ def start_job(install, force_build):
         return _job
 
 
-# ---------------------------------------------------------------------------
 # HTTP
-# ---------------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     server_version = "PhotoGalleryUploader/1.0"
 
-    def log_message(self, fmt, *args):  # ruhig bleiben
+    def log_message(self, fmt, *args):
         pass
 
-    # ---- Hilfen
     def _host_ok(self):
         host = (self.headers.get("Host") or "").split(":")[0].lower()
         return host in ("127.0.0.1", "localhost")
@@ -743,7 +878,6 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise ValueError("Ungueltige Anfrage.")
 
-    # ---- GET
     def do_GET(self):
         if not self._host_ok():
             return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
@@ -761,6 +895,19 @@ class Handler(BaseHTTPRequestHandler):
                 if data is None:
                     return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
                 return self._send(200, data, "image/jpeg")
+            if path == "/api/image":
+                data = editor_image(q.get("name", [""])[0])
+                if data is None:
+                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                return self._send(200, data, "image/jpeg")
+            if path == "/api/uhr":
+                name = q.get("name", [""])[0]
+                crop = parse_crop(q["crop"][0]) if "crop" in q else get_crop(name)
+                scale = 1 if q.get("scale", ["2"])[0] == "1" else 2
+                data = renderer.render(name, crop, scale)
+                if data is None:
+                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                return self._send(200, data, "image/png")
             if path == "/api/settings":
                 return self._send(200, read_settings_raw())
             if path == "/api/check":
@@ -801,7 +948,6 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
-    # ---- POST
     def do_POST(self):
         if not self._host_ok():
             return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
@@ -836,8 +982,19 @@ class Handler(BaseHTTPRequestHandler):
                         [current[n] for n in (names or []) if n in current]
                     for p in targets:
                         p.unlink()
+                    forget_crops([p.name for p in targets])
                     renumber([p.name for p in list_photos()])
                 return self._send(200, {"ok": True, "deleted": len(targets)})
+            if url.path == "/api/crop":
+                if busy and _job.phase == "build":
+                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                body = self._json()
+                set_crop(str(body.get("name", "")), body.get("crop"))
+                return self._send(200, {"ok": True})
+            if url.path == "/api/samples":
+                if busy and _job.phase == "build":
+                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                return self._send(200, {"ok": True, "count": load_samples()})
             if url.path == "/api/settings":
                 if busy:
                     raise ValueError("Bitte warten, bis der laufende Vorgang fertig ist.")
@@ -865,7 +1022,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Unbekannter Ordner.")
                 folder.mkdir(parents=True, exist_ok=True)
                 if IS_WINDOWS:
-                    os.startfile(str(folder))  # noqa
+                    os.startfile(str(folder))
                 return self._send(200, {"ok": True})
             return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
         except ValueError as e:
@@ -880,8 +1037,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
-    # Unter Windows wuerde SO_REUSEADDR erlauben, dass zwei Uploader denselben
-    # Port belegen - dort deshalb aus.
     allow_reuse_address = not IS_WINDOWS
     daemon_threads = True
 

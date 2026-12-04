@@ -1,15 +1,4 @@
-﻿# Photo Gallery - Installation auf der Garmin Fenix 7X (bzw. dem in einstellungen.ini gewählten Modell)
-#
-# Kopiert bin\PhotoGallery.prg in den Ordner GARMIN\Apps der Uhr.
-# - Unterstützt Uhren mit Laufwerksbuchstaben (USB-Massenspeicher) und
-#   Uhren, die als "tragbares Gerät" (MTP) erscheinen - so meldet sich die Fenix 7X.
-# - Löscht oder überschreibt KEINE fremden Dateien. Nur eine ältere
-#   PhotoGallery.prg wird - nach Rückfrage - ersetzt.
-#
-# Aufrufe:
-#   install_app.ps1 -PrgPath <datei>         normal, mit Rückfragen (INSTALL_APP.bat)
-#   install_app.ps1 -PrgPath <datei> -Yes    ohne Rückfragen (vom Foto-Uploader)
-#   install_app.ps1 -Detect                  nur nach der Uhr suchen, Ergebnis als JSON
+﻿# Photo Gallery - App auf die Uhr kopieren
 
 param(
     [string]$PrgPath = '',
@@ -19,7 +8,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Yes -or $Detect) {
-    # Aufruf aus dem Foto-Uploader: Ausgabe als UTF-8, damit Umlaute ankommen.
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 }
 $AppFileName = 'PhotoGallery.prg'
@@ -52,7 +40,6 @@ function Ask-YesNo([string]$Question) {
     }
 }
 
-# Zielmodell aus einstellungen.ini lesen (Standard: fenix7x)
 $Model = 'fenix7x'
 try {
     $ini = Join-Path (Split-Path -Parent $PSScriptRoot) 'einstellungen.ini'
@@ -63,14 +50,12 @@ try {
 $ModelName = if ($Model -eq 'fenix7') { 'Fenix 7' } else { 'Fenix 7X' }
 
 function Test-IsModel([string]$Name) {
-    # Geräte heissen z. B. "fēnix 7X" (mit Sonderzeichen) oder "fenix 7X Solar"
     if ($Model -eq 'fenix7') {
         return ($Name -match 'f.nix\s*7(\s|$)') -and ($Name -notmatch 'f.nix\s*7\s*(s|x|pro)\b')
     }
     return ($Name -match 'f.nix\s*7\s*x\b') -and ($Name -notmatch 'pro')
 }
 
-# ---------------------------------------------------------------- Prüfungen
 if (-not $Detect) {
     if ((-not $PrgPath) -or (-not (Test-Path -LiteralPath $PrgPath -PathType Leaf))) {
         Write-Err "Die App-Datei wurde nicht gefunden: $PrgPath"
@@ -86,7 +71,6 @@ if (-not $Detect) {
     Write-Info 'Suche die Uhr ...'
 }
 
-# ------------------------------------------- Variante 1: Laufwerksbuchstabe
 $driveTargets = @()
 foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
     try {
@@ -99,7 +83,6 @@ foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
     } catch { }
 }
 
-# ------------------------------------------- Variante 2: MTP-Gerät (Fenix 7 / 7X)
 function Find-ChildFolder($Folder, [string]$Name) {
     try {
         foreach ($it in $Folder.Items()) {
@@ -137,7 +120,6 @@ try {
 $total = $driveTargets.Count + $mtpTargets.Count
 
 if ($Detect) {
-    # Nur melden, was gefunden wurde (für den Foto-Uploader), nichts kopieren.
     $list = @()
     foreach ($t in $driveTargets) {
         $list += [pscustomobject]@{ name = $t.Name.Trim(); kind = 'laufwerk'; model_ok = $null }
@@ -166,9 +148,7 @@ if ($total -gt 1) {
     exit 1
 }
 
-# ------------------------------------------------------------- Kopieren
 if ($driveTargets.Count -eq 1) {
-    # ---------- Laufwerk mit Buchstaben ----------
     $t = $driveTargets[0]
     Write-Ok "Gefunden: Laufwerk $($t.Name)"
     $dest = Join-Path $t.Apps $AppFileName
@@ -191,7 +171,6 @@ if ($driveTargets.Count -eq 1) {
     Write-Ok "Kopiert nach $dest"
 }
 else {
-    # ---------- MTP-Gerät ----------
     $t = $mtpTargets[0]
     Write-Ok "Gefunden: $($t.Name)  ->  $($t.Storage)\GARMIN\Apps"
     if (-not (Test-IsModel $t.Name)) {
@@ -217,9 +196,6 @@ else {
         Write-Info 'Auf der Uhr ist bereits eine Photo Gallery installiert.'
         if (-not (Ask-YesNo 'Durch die neue Version ersetzen?')) { Write-Info 'Abgebrochen. Es wurde nichts verändert.'; exit 1 }
 
-        # Die alte Version zuerst von der Uhr in den Ordner "backup" verschieben.
-        # So muss Windows beim Kopieren nicht nachfragen, ob ersetzt werden soll,
-        # und die alte Version bleibt als Sicherung auf dem PC.
         $moved = $false
         try {
             $backupDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'backup'
@@ -247,7 +223,6 @@ else {
 
     Write-Info 'Kopiere die App auf die Uhr ... (bitte das Kabel nicht trennen)'
     try {
-        # 16 = "Ja, alle" bei Rückfragen; MTP-Geräte zeigen ggf. trotzdem ein Fenster.
         $apps.CopyHere($PrgPath, 16)
     } catch {
         Write-Err "Kopieren fehlgeschlagen: $($_.Exception.Message)"
@@ -255,7 +230,6 @@ else {
         exit 1
     }
 
-    # CopyHere arbeitet im Hintergrund: warten, bis die Datei vollständig auf der Uhr ist.
     $ok = $false
     $deadline = (Get-Date).AddSeconds(180)
     $firstSeen = $null
@@ -266,12 +240,10 @@ else {
         $size = Get-ItemSize $it
         if ($size -eq $localSize) {
             if ($null -eq $existing) { $ok = $true; break }
-            # Beim Ersetzen kann die alte Datei gleich gross sein: etwas länger warten.
             if ($null -eq $firstSeen) { $firstSeen = Get-Date }
             if (((Get-Date) - $firstSeen).TotalSeconds -ge 8) { $ok = $true; break }
         }
         elseif ($size -lt 0) {
-            # Grösse auf diesem Gerät nicht lesbar: vorhandene Datei + Wartezeit genügt.
             if ($null -eq $firstSeen) { $firstSeen = Get-Date }
             if (((Get-Date) - $firstSeen).TotalSeconds -ge 10) { $ok = $true; break }
         }

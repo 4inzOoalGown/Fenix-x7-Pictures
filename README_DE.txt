@@ -23,14 +23,22 @@ Standard-Zielgeraet: Fenix 7X (280 x 280 Pixel). Die Fenix 7X Solar und
      Browser. Das schwarze Fenster offen lassen.
   2. Bilder in das Browserfenster ziehen (JPG, PNG, WEBP, HEIC).
      Reihenfolge: Bild mit der Maus an eine andere Stelle ziehen.
-  3. Uhr mit dem USB-Kabel anstecken (oben rechts erscheint "Verbunden").
-  4. "Auf die Uhr laden" klicken. Der Uploader erstellt die App und kopiert
+     Zum Ausprobieren: "Beispielbilder laden" (sieben Landschaften).
+  3. Bild anklicken = Zuschneiden. Rechts erscheint sofort, wie das Bild
+     auf der runden Uhr aussieht (mit den 64 Farben des Displays). Der
+     gelbe Kreis zeigt, welcher Teil auf der Uhr sichtbar ist.
+  4. Uhr mit dem USB-Kabel anstecken (oben rechts erscheint "Verbunden").
+  5. "Auf die Uhr laden" klicken. Der Uploader erstellt die App und kopiert
      sie auf die Uhr. Ist die Uhr noch nicht angesteckt, wartet er darauf.
-  5. Bei "Fertig": Kabel trennen, an der Uhr START -> "Photo Gallery".
+  6. Bei "Fertig": Kabel trennen, an der Uhr START -> "Photo Gallery".
 
   - Die Bilder landen im Ordner "photos" (mit Nummer vorne fuer die
     Reihenfolge, z. B. 03_Urlaub.jpg; die Nummer wird auf der Uhr nicht
     angezeigt).
+  - Die Bildausschnitte stehen in photos\.zuschnitt.json; die Originalbilder
+    werden nicht veraendert ("Ganzes Bild" macht den Zuschnitt rueckgaengig).
+  - In der Bilderliste zeigt "Uhr-Ansicht" alle Bilder so, wie die Uhr sie
+    anzeigt, "Original" die unveraenderten Fotos.
   - Unveraenderte Bilder und Einstellungen werden nicht neu erstellt,
     dann wird nur kopiert.
   - Die vorherige Version auf der Uhr wird in den Ordner "backup" verschoben.
@@ -117,7 +125,8 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
  2. APP ERSTELLEN
 --------------------------------------------------------------------------------
 
- 1. Die mitgelieferten Beispielbilder im Ordner "photos" loeschen.
+ 1. Den Ordner "photos" anlegen bzw. leeren (Beispielbilder liegen im
+    Ordner "beispielbilder").
  2. Eigene Bilder hineinkopieren (PNG, auch JPG geht), z. B.
         bild01.png, bild02.png, ... bild15.png
     Die Reihenfolge auf der Uhr = alphabetische Reihenfolge der Dateinamen
@@ -179,14 +188,14 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
  Normale Ansicht:
     DOWN                    naechstes Bild (nach dem letzten wieder das erste)
     UP                      vorheriges Bild
-    START                   Zoom-Modus starten
+    START                   vergroessern (Zoom-Modus mit 1,5x)
     UP gedrueckt halten     Menue: "Bildinfo ein/aus" (Name + Nummer z. B. 3/15)
                                    "Diashow starten/stoppen"
     BACK                    Galerie verlassen
 
  Zoom-Modus (unten steht z. B. "2x  Zoom +/-"):
-    UP                      groesser (1x -> 1,5x -> 2x -> 3x -> 4x)
-    DOWN                    kleiner
+    UP                      groesser (1,5x -> 2x -> 3x -> 4x)
+    DOWN                    kleiner; unter 1,5x zurueck zur normalen Ansicht
     START                   umschalten:  Zoom  ->  Hoch/Runter  ->  Links/Rechts
                             "Hoch/Runter":  UP = nach oben,  DOWN = nach unten
                             "Links/Rechts": UP = nach links, DOWN = nach rechts
@@ -195,13 +204,17 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
     Wischen (Touchscreen)   Ausschnitt in alle Richtungen verschieben
     BACK                    Zoom-Modus verlassen (zurueck zu 1x)
 
-  - Beim Zoomen bleibt die Bildstelle in der Mitte erhalten.
+  - Beim Zoomen mit Tasten bleibt die Bildstelle in der Mitte erhalten.
   - Ein Verschiebe-Schritt mit den Tasten = halbe Displaybreite.
   - Beim Bildwechsel wird der Zoom immer auf 1x zurueckgesetzt.
   - Die Diashow pausiert, solange der Zoom-Modus aktiv ist.
   - Alles funktioniert mit den Tasten, der Touchscreen ist nur zusaetzlich.
 
  4b. TOUCHSCREEN
+    Doppeltippen            auf die Stelle zoomen, die man sehen moechte:
+                            jedes Doppeltippen eine Stufe groesser, die
+                            angetippte Stelle kommt in die Mitte; bei der
+                            groessten Stufe zurueck zur normalen Ansicht
     Antippen                Zoom-Schaltflaechen einblenden:
                                (-)   2x   (+)     unten im Display
     (+) antippen            vergroessern: 1x -> 1,5x -> 2x -> 3x -> 4x
@@ -218,6 +231,8 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
                             verschieben (Ersatz, falls die Uhr kein Ziehen
                             meldet)
 
+  - Zoomen mit zwei Fingern (Spreizen) gibt es nicht: Garmin-Uhren melden
+    keine Mehrfinger-Gesten an Apps. Doppeltippen ersetzt das.
   - Tasten und Touch koennen beliebig gemischt werden. Ein Tastendruck
     blendet die Schaltflaechen aus und richtet den Ausschnitt wieder auf
     das Kachelraster aus (spart Speicher, siehe Abschnitt 5).
@@ -226,7 +241,7 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
     sein. Ist er aus, funktionieren die Tasten wie gewohnt.
 
   Verwendete Connect-IQ-Touch-Funktionen (InputDelegate):
-    onTap   (Antippen, mit Koordinaten)      seit API 1.0
+    onTap   (Antippen und Doppeltippen)      seit API 1.0
     onSwipe (Wischen, 4 Richtungen)          seit API 1.0
     onDrag  (Ziehen: Start/Bewegung/Ende)    seit API 3.3
   Die Fenix 7X unterstuetzt diese API-Stufen; die App verlangt deshalb
@@ -433,6 +448,7 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
     einstellungen.ini        Einstellungen
     README_DE.txt            diese Anleitung
     photos\                  HIER die eigenen Bilder hinein
+    beispielbilder\          sieben Beispielbilder (Landschaften)
     vorschau\                Vorschau der Display-Darstellung (wird erzeugt)
     bin\                     fertige App PhotoGallery.prg (wird erzeugt)
     developer_key\           eigener Signatur-Schluessel (wird erzeugt)

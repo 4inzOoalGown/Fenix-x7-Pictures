@@ -10,7 +10,6 @@ echo   Bilder aus dem Ordner "photos" verarbeiten und App erstellen
 echo  ==============================================================
 echo.
 
-rem ---- Python suchen (zuerst der offizielle Python-Launcher "py") ----
 set "PYEXE="
 py -3 --version >nul 2>&1
 if not errorlevel 1 set "PYEXE=py -3"

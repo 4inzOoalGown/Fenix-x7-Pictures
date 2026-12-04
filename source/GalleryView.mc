@@ -1,30 +1,15 @@
-// Galerie-Ansicht mit Zoom, Tasten- und Touch-Bedienung.
-//
-// Speicherkonzept:
-//  - Normale Ansicht: immer hoechstens EIN Bild geladen (_bitmap).
-//  - Zoom (1,5x - 4x): Die Zoomstufen werden NICHT auf der Uhr berechnet,
-//    sondern vom Build-Skript aus dem Originalfoto erzeugt (dadurch scharf)
-//    und in Kacheln mit halber Displaygroesse zerlegt.
-//      * Tasten / Schaltflaechen: Ausschnitt liegt auf dem Kachelraster
-//        -> hoechstens 2 x 2 = 4 Kacheln geladen (ca. 1 Vollbild).
-//      * Ziehen mit dem Finger: Ausschnitt folgt dem Finger pixelgenau
-//        -> hoechstens 3 x 3 = 9 Kacheln geladen (ca. 2,25 Vollbilder).
-//        Der naechste Tastendruck richtet den Ausschnitt wieder am Raster aus.
-//    Noch sichtbare Kacheln werden weiterverwendet, nur neue geladen.
-//  - Vor jedem Laden werden nicht mehr benoetigte Bilder/Kacheln freigegeben.
-//  - Verwendet nur WatchUi.loadResource() und Dc.drawBitmap() - kein
-//    Skalieren auf der Uhr, keine Animationen, keine Vibration.
-
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Unter-Modi im Zoom-Modus (START schaltet weiter)
 module GalleryMode {
-    const SUB_ZOOM = 0;    // UP = vergroessern, DOWN = verkleinern
-    const SUB_PAN_V = 1;   // UP = nach oben,    DOWN = nach unten
-    const SUB_PAN_H = 2;   // UP = nach links,   DOWN = nach rechts
+    const SUB_ZOOM = 0;
+    const SUB_PAN_V = 1;
+    const SUB_PAN_H = 2;
+    const DOUBLE_TAP_MS = 400;
+    const DOUBLE_TAP_DIST = 60;
 }
 
 class GalleryView extends WatchUi.View {
@@ -50,25 +35,29 @@ class GalleryView extends WatchUi.View {
 
     // Zoom-Zustand
     private var _zoomMode = false;
-    private var _zoomLevel = 0;          // 0 = 1x
+    private var _zoomLevel = 0;
     private var _sub = 0;
-    private var _lvl = null;             // [Breite, Hoehe, Spalten, Zeilen, Rand x, Rand y, Kachel-IDs]
-    private var _vx = 0;                 // linke obere Ecke des sichtbaren Ausschnitts
+    private var _lvl = null;
+    private var _vx = 0;
     private var _vy = 0;
-    private var _ox = 0;                 // Rand links/oben im Kachelraster
+    private var _ox = 0;
     private var _oy = 0;
-    private var _pw = 0;                 // Groesse des Kachelrasters
+    private var _pw = 0;
     private var _ph = 0;
-    private var _tileKeys = null;        // geladene Kacheln (Index im Raster)
+    private var _tileKeys = null;
     private var _tileBmps = null;
 
     // Touch-Zustand
-    private var _controls = false;       // Schaltflaechen + / - sichtbar
-    private var _hideTimer = null;       // blendet die Schaltflaechen aus
+    private var _controls = false;
+    private var _hideTimer = null;
     private var _dragActive = false;
-    private var _dragMoved = false;      // Ausschnitt wurde per Ziehen verschoben
+    private var _dragMoved = false;
     private var _lastX = 0;
     private var _lastY = 0;
+    private var _lastTapTime = 0;
+    private var _lastTapX = 0;
+    private var _lastTapY = 0;
+    private var _controlsSince = 0;
 
     function initialize() {
         View.initialize();
@@ -93,8 +82,6 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // Ansicht verdeckt (z. B. Menue) oder geschlossen: Timer anhalten,
-    // alle geladenen Bilder freigeben. Sie werden bei Bedarf neu geladen.
     function onHide() {
         stopTimer();
         stopHideTimer();
@@ -135,11 +122,11 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // ------------------------------------------------------------ Zeichnen
+    // Zeichnen
 
     private function drawBase(dc, sw, sh) {
         if (_loadedIndex != _index || _bitmap == null) {
-            _bitmap = null;   // altes Bild zuerst freigeben
+            _bitmap = null;
             _bitmap = WatchUi.loadResource(_ids[_index]);
             _loadedIndex = _index;
         }
@@ -152,7 +139,6 @@ class GalleryView extends WatchUi.View {
         var rows = _lvl[3];
         var ids = _lvl[6];
 
-        // Sichtbare Kacheln bestimmen (2 x 2 auf dem Raster, 3 x 3 beim Ziehen)
         var i0 = 0;
         if (_vx > 0) {
             i0 = _vx / t;
@@ -193,7 +179,6 @@ class GalleryView extends WatchUi.View {
             }
         }
 
-        // Noch sichtbare Kacheln weiterverwenden
         if (_tileKeys != null) {
             for (var a = 0; a < n; a++) {
                 for (var b = 0; b < _tileKeys.size(); b++) {
@@ -203,7 +188,6 @@ class GalleryView extends WatchUi.View {
                 }
             }
         }
-        // Nicht mehr sichtbare Kacheln freigeben, BEVOR neue geladen werden
         _tileKeys = null;
         _tileBmps = null;
 
@@ -232,7 +216,6 @@ class GalleryView extends WatchUi.View {
         drawLabel(dc, sw / 2, (sh * 88) / 100, text, Graphics.FONT_XTINY);
     }
 
-    // Bildname oben, Bildnummer (z. B. 3/15) unten.
     private function drawInfo(dc, sw, sh) {
         var font = Graphics.FONT_XTINY;
         var counter = Lang.format("$1$/$2$", [_index + 1, _count]);
@@ -243,7 +226,6 @@ class GalleryView extends WatchUi.View {
         drawLabel(dc, sw / 2, (sh * 88) / 100, counter, font);
     }
 
-    // Text mit schwarzem, abgerundetem Hintergrund, damit er auf jedem Bild lesbar ist.
     private function drawLabel(dc, cx, cy, text, font) {
         var tw = dc.getTextWidthInPixels(text, font);
         var th = dc.getFontHeight(font);
@@ -254,7 +236,6 @@ class GalleryView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Touch-Schaltflaechen: "-" links unten, "+" rechts unten, Zoomstufe dazwischen.
     private function drawControls(dc) {
         var y = buttonY();
         var r = buttonRadius();
@@ -277,7 +258,6 @@ class GalleryView extends WatchUi.View {
         }
         dc.drawCircle(cx, cy, r);
         dc.drawCircle(cx, cy, r - 1);
-        // Symbole aus Rechtecken (unabhaengig von der Schrift)
         var a = r / 2;
         dc.fillRectangle(cx - a, cy - 2, 2 * a, 4);
         if (plus) {
@@ -285,13 +265,12 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // Lage der Schaltflaechen (innerhalb des runden Displays)
     private function buttonY() {
         return (_screen * 80) / 100;
     }
 
     private function buttonRadius() {
-        return (_screen * 9) / 100;
+        return (_screen * 11) / 100;
     }
 
     private function minusX() {
@@ -302,15 +281,14 @@ class GalleryView extends WatchUi.View {
         return _screen / 2 + _screen / 4;
     }
 
-    // Trefferflaeche etwas groesser als die gezeichnete Schaltflaeche
     private function hitButton(x, y, cx) {
-        var r = buttonRadius() + 12;
+        var r = buttonRadius() + 16;
         var dx = x - cx;
         var dy = y - buttonY();
         return dx * dx + dy * dy <= r * r;
     }
 
-    // ------------------------------------------------------- Tasten
+    // Tasten
 
     function isZoomMode() {
         return _zoomMode;
@@ -335,15 +313,13 @@ class GalleryView extends WatchUi.View {
                 _zoomMode = true;
                 _zoomLevel = 0;
                 _sub = GalleryMode.SUB_ZOOM;
+                setZoomLevel(1);
             } else {
-                // Zoom beim Build ausgeschaltet: START zeigt dann die Bildinfo.
                 _showInfo = !_showInfo;
             }
             WatchUi.requestUpdate();
             return;
         }
-        // Im Zoom-Modus: Zoom -> Hoch/Runter -> Links/Rechts -> Zoom ...
-        // (Richtungen, in die nicht verschoben werden kann, werden uebersprungen.)
         var next = _sub;
         for (var tries = 0; tries < 3; tries++) {
             next = (next + 1) % 3;
@@ -357,7 +333,6 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // UP (dir = -1) bzw. DOWN (dir = +1)
     function upDown(dir) {
         hideControls();
         if (!_zoomMode) {
@@ -367,7 +342,10 @@ class GalleryView extends WatchUi.View {
         } else if (_sub == GalleryMode.SUB_PAN_H) {
             pan(dir, 0);
         } else {
-            setZoomLevel(_zoomLevel - dir);   // UP = groesser, DOWN = kleiner
+            setZoomLevel(_zoomLevel - dir);
+            if (_zoomLevel == 0) {
+                resetZoom();
+            }
         }
         WatchUi.requestUpdate();
     }
@@ -379,25 +357,88 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // ------------------------------------------------------- Touch
+    // Touch
 
-    // Antippen: Schaltflaechen + / - bedienen bzw. ein-/ausblenden.
     function touchTap(x, y) {
         if (_count == 0) {
             return;
         }
-        if (_controls) {
+        var now = System.getTimer();
+        if (_controls && now - _controlsSince > GalleryMode.DOUBLE_TAP_MS) {
             if (hitButton(x, y, minusX())) {
+                _lastTapTime = 0;
                 touchZoom(-1);
-            } else if (hitButton(x, y, plusX())) {
-                touchZoom(1);
-            } else {
-                hideControls();
-                WatchUi.requestUpdate();
+                return;
             }
+            if (hitButton(x, y, plusX())) {
+                _lastTapTime = 0;
+                touchZoom(1);
+                return;
+            }
+        }
+        var dx = x - _lastTapX;
+        var dy = y - _lastTapY;
+        if (_lastTapTime != 0 && now - _lastTapTime < GalleryMode.DOUBLE_TAP_MS
+            && dx * dx + dy * dy < GalleryMode.DOUBLE_TAP_DIST * GalleryMode.DOUBLE_TAP_DIST) {
+            _lastTapTime = 0;
+            doubleTapZoom(x, y);
             return;
         }
+        _lastTapTime = now;
+        _lastTapX = x;
+        _lastTapY = y;
+        if (_controls) {
+            hideControls();
+            WatchUi.requestUpdate();
+        } else {
+            showControls();
+        }
+    }
+
+    // Doppeltippen
+    private function doubleTapZoom(x, y) {
+        if (_zoomCount <= 1) {
+            return;
+        }
+        var cx = 0.5;
+        var cy = 0.5;
+        if (isZoomed()) {
+            cx = (_vx + x - _ox).toFloat() / _lvl[0];
+            cy = (_vy + y - _oy).toFloat() / _lvl[1];
+        } else {
+            var w = _widths[_index];
+            var h = _heights[_index];
+            cx = (x - (_screen - w) / 2).toFloat() / w;
+            cy = (y - (_screen - h) / 2).toFloat() / h;
+        }
+        cx = clamp01(cx);
+        cy = clamp01(cy);
+        var target = 1;
+        if (_zoomMode) {
+            target = _zoomLevel + 1;
+        }
+        if (target > _zoomCount - 1) {
+            resetZoom();
+            showControls();
+            return;
+        }
+        if (!_zoomMode) {
+            _zoomMode = true;
+            _zoomLevel = 0;
+            _sub = GalleryMode.SUB_ZOOM;
+        }
+        zoomTo(target, cx, cy, false);
         showControls();
+    }
+
+    private function clamp01(v) {
+        if (v < 0.0) {
+            return 0.0;
+        }
+        if (v > 1.0) {
+            return 1.0;
+        }
+        return v;
     }
 
     private function touchZoom(dir) {
@@ -412,20 +453,18 @@ class GalleryView extends WatchUi.View {
         }
         setZoomLevel(_zoomLevel + dir);
         if (_zoomLevel == 0) {
-            resetZoom();   // 1x per Touch = normale Ansicht (Wischen wechselt Bilder)
+            resetZoom();
         }
-        showControls();    // Ausblende-Zeit neu starten
+        showControls();
     }
 
-    // Wischen: im Bild ohne Zoom wechselt es das Bild, im vergroesserten
-    // Bild verschiebt es den Ausschnitt (Ersatz, falls kein Ziehen gemeldet wird).
     function touchSwipe(direction) {
         if (_count == 0) {
             return;
         }
         if (isZoomed()) {
             if (_dragMoved) {
-                _dragMoved = false;   // Geste wurde bereits per Ziehen ausgefuehrt
+                _dragMoved = false;
                 return;
             }
             if (direction == WatchUi.SWIPE_LEFT) {
@@ -441,15 +480,12 @@ class GalleryView extends WatchUi.View {
             return;
         }
         if (direction == WatchUi.SWIPE_LEFT || direction == WatchUi.SWIPE_UP) {
-            navigate(1);    // Finger nach links: naechstes Bild
+            navigate(1);
         } else {
-            navigate(-1);   // Finger nach rechts: vorheriges Bild
+            navigate(-1);
         }
     }
 
-    // Ziehen: verschiebt den Ausschnitt im vergroesserten Bild.
-    // type: 0 = Start, 1 = Bewegung, 2 = Ende (WatchUi.DRAG_TYPE_*).
-    // Rueckgabe true = Ereignis verarbeitet.
     function touchDrag(type, x, y) {
         if (type == WatchUi.DRAG_TYPE_START) {
             _dragActive = true;
@@ -469,7 +505,6 @@ class GalleryView extends WatchUi.View {
         }
         var dx = x - _lastX;
         var dy = y - _lastY;
-        // Kleinste Bewegungen sammeln, das spart Neuzeichnen
         if (dx * dx + dy * dy < 9 && type != WatchUi.DRAG_TYPE_STOP) {
             return true;
         }
@@ -498,6 +533,9 @@ class GalleryView extends WatchUi.View {
     }
 
     private function showControls() {
+        if (!_controls) {
+            _controlsSince = System.getTimer();
+        }
         _controls = true;
         stopHideTimer();
         if (PhotoData.CONTROLS_HIDE_MS > 0) {
@@ -520,16 +558,13 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // Timer-Callback: Schaltflaechen automatisch ausblenden.
     function onHideControlsTimer() {
         _controls = false;
         WatchUi.requestUpdate();
     }
 
-    // ------------------------------------------------------- Bildwechsel
+    // Bildwechsel
 
-    // step = +1 (naechstes Bild) oder -1 (vorheriges Bild).
-    // Nach dem letzten Bild geht es wieder mit dem ersten weiter und umgekehrt.
     function navigate(step) {
         if (_count == 0) {
             return;
@@ -537,7 +572,7 @@ class GalleryView extends WatchUi.View {
         resetZoom();
         _index = (_index + step + _count) % _count;
         if (_slideshow) {
-            startTimer();   // volle Anzeigedauer fuer das neue Bild
+            startTimer();
         }
         WatchUi.requestUpdate();
     }
@@ -557,7 +592,6 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // Timer-Callback der Diashow. Im Zoom-Modus pausiert die Diashow.
     function onSlideshowTimer() {
         if (_count == 0 || _zoomMode) {
             return;
@@ -566,7 +600,7 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // ------------------------------------------------------- Zoom intern
+    // Zoom intern
 
     private function isZoomed() {
         return _zoomMode && _zoomLevel > 0 && _lvl != null;
@@ -609,14 +643,17 @@ class GalleryView extends WatchUi.View {
             return;
         }
 
-        // Bildmitte merken (0.0 - 1.0), damit der Ausschnitt beim Zoomen bleibt
         var cx = 0.5;
         var cy = 0.5;
         if (_zoomLevel > 0 && _lvl != null) {
             cx = (_vx + _screen / 2 - _ox).toFloat() / _lvl[0];
             cy = (_vy + _screen / 2 - _oy).toFloat() / _lvl[1];
         }
+        zoomTo(newLevel, cx, cy, true);
+    }
 
+    // Zoomstufe setzen
+    private function zoomTo(newLevel, cx, cy, snap) {
         _tileKeys = null;
         _tileBmps = null;
         _lvl = null;
@@ -628,7 +665,6 @@ class GalleryView extends WatchUi.View {
             return;
         }
 
-        // Normales Bild wird im Zoom nicht gebraucht: freigeben
         _bitmap = null;
         _loadedIndex = -1;
 
@@ -640,10 +676,15 @@ class GalleryView extends WatchUi.View {
         }
         _pw = _lvl[2] * _tile;
         _ph = _lvl[3] * _tile;
-        _ox = _lvl[4];   // Rand vor dem Bild; die Bildmitte liegt auf einer Rasterlinie
+        _ox = _lvl[4];
         _oy = _lvl[5];
-        _vx = placeView(cx * _lvl[0] + _ox - _screen / 2, _pw);
-        _vy = placeView(cy * _lvl[1] + _oy - _screen / 2, _ph);
+        if (snap) {
+            _vx = placeView(cx * _lvl[0] + _ox - _screen / 2, _pw);
+            _vy = placeView(cy * _lvl[1] + _oy - _screen / 2, _ph);
+        } else {
+            _vx = placeFree(cx * _lvl[0] + _ox - _screen / 2, _pw);
+            _vy = placeFree(cy * _lvl[1] + _oy - _screen / 2, _ph);
+        }
 
         if ((_sub == GalleryMode.SUB_PAN_H && !canPanX())
             || (_sub == GalleryMode.SUB_PAN_V && !canPanY())) {
@@ -652,10 +693,9 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // Ausschnitt auf das Kachelraster ausrichten und begrenzen.
     private function placeView(target, size) {
         if (size <= _screen) {
-            return (size - _screen) / 2;   // passt ganz: zentrieren
+            return (size - _screen) / 2;
         }
         var maxV = size - _screen;
         var v = target.toNumber();
@@ -669,8 +709,13 @@ class GalleryView extends WatchUi.View {
         return v;
     }
 
-    // Verschieben um eine halbe Displaybreite (Tasten / Wischen). Nach dem
-    // Ziehen mit dem Finger wird dabei wieder auf das Kachelraster ausgerichtet.
+    private function placeFree(target, size) {
+        if (size <= _screen) {
+            return (size - _screen) / 2;
+        }
+        return clampView(target.toNumber(), size);
+    }
+
     private function pan(dx, dy) {
         if (dx != 0 && canPanX()) {
             _vx = clampView(stepOnGrid(_vx, dx), _pw);
@@ -681,7 +726,6 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // Naechste Rasterlinie in Richtung dir (v ist hier immer >= 0)
     private function stepOnGrid(v, dir) {
         if (dir > 0) {
             return (v / _tile + 1) * _tile;
@@ -699,7 +743,7 @@ class GalleryView extends WatchUi.View {
         return v;
     }
 
-    // ------------------------------------------------------- Diashow-Timer
+    // Diashow-Timer
 
     private function startTimer() {
         if (_timer == null) {
