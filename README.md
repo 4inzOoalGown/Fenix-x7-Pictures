@@ -120,6 +120,10 @@ ausgeschlossen. **Den Developer Key niemals hochladen oder weitergeben.**
 
 Die Landschaften in `beispielbilder/` sind per Programm erzeugt, es sind keine Fotos. Sie stehen wie der Code unter der MIT-Lizenz.
 
+## Haftungsausschluss
+
+Die Nutzung erfolgt auf eigene Gefahr. Der Foto-Uploader und die App für die Uhr sind ein kostenloses Hobbyprojekt ohne jede Gewährleistung. Für Schäden an Uhr, PC oder Daten wird keine Haftung übernommen, soweit das gesetzlich zulässig ist. Das ist kein offizielles Garmin-Produkt, und Garmin bietet dafür keinen Support.
+
 ## Lizenz
 
 [MIT](LICENSE). Du darfst das Programm frei verwenden, ändern und weitergeben, es gibt aber keine Gewährleistung.
