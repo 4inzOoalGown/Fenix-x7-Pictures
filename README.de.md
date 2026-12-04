@@ -104,6 +104,12 @@ Die Uhr lädt immer nur die sichtbaren Kacheln. So bleibt der Speicherbedarf kle
 
 Neue Version veröffentlichen: in `packaging/VERSION` eine höhere Nummer eintragen und hochladen. GitHub baut dann automatisch ein neues Release.
 
+## Hilfe
+
+- **Fragen und Hilfe:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – gerne auf Deutsch.
+- **Etwas funktioniert nicht:** [Fehler melden](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Bitte den Text aus „Details anzeigen“ im Foto-Uploader mitschicken.
+- Den Developer Key bitte niemals posten.
+
 ## Datenschutz
 
 Deine Fotos bleiben auf deinem PC und deiner Uhr. Der Foto-Uploader ist nur auf dem eigenen PC erreichbar und

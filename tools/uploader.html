@@ -179,6 +179,7 @@
   <div class="spacer"></div>
   <span id="watchPill" class="pill"><span class="dot"></span><span id="watchText" data-i18n="searching"></span></span>
   <button class="link small" id="watchRefresh" data-i18n="refresh" data-i18n-title="refresh_title"></button>
+  <button class="link small" id="helpLink" data-i18n="help"></button>
   <select id="langSel" aria-label="Language" style="width:auto">
     <option value="en">English</option><option value="de">Deutsch</option>
     <option value="es">Español</option><option value="fr">Français</option>
@@ -346,6 +347,7 @@
 "use strict";
 const I18N = {
   en: {
+    help: "Help",
     searching: "Looking for the watch …", refresh: "search again", refresh_title: "Search now",
     setup_title: "One-time setup: install the Garmin tool",
     setup_intro: "To build the app for your watch, the Foto-Uploader needs Garmin's free Connect IQ SDK. Garmin does not allow it to be included – you download it yourself once (about 10 minutes). This window notices automatically when everything is ready.",
@@ -390,6 +392,7 @@ const I18N = {
     reconnected: "Connected again", offline: "No connection to the Foto-Uploader – is the program still running?"
   },
   de: {
+    help: "Hilfe",
     searching: "Suche Uhr …", refresh: "neu suchen", refresh_title: "Jetzt neu suchen",
     setup_title: "Einmalige Einrichtung: Garmin-Werkzeug installieren",
     setup_intro: "Um die App für deine Uhr zu bauen, braucht der Foto-Uploader das kostenlose Connect IQ SDK von Garmin. Garmin erlaubt nicht, es mitzuliefern – du lädst es einmal selbst herunter (ca. 10 Minuten). Dieses Fenster erkennt automatisch, wenn alles fertig ist.",
@@ -434,6 +437,7 @@ const I18N = {
     reconnected: "Wieder verbunden", offline: "Keine Verbindung zum Foto-Uploader – läuft das Programm noch?"
   },
   es: {
+    help: "Ayuda",
     searching: "Buscando el reloj …", refresh: "buscar de nuevo", refresh_title: "Buscar ahora",
     setup_title: "Configuración inicial: instalar la herramienta de Garmin",
     setup_intro: "Para crear la app para tu reloj, el Foto-Uploader necesita el Connect IQ SDK gratuito de Garmin. Garmin no permite incluirlo: lo descargas tú una vez (unos 10 minutos). Esta ventana detecta automáticamente cuando todo está listo.",
@@ -478,6 +482,7 @@ const I18N = {
     reconnected: "Conectado de nuevo", offline: "Sin conexión con el Foto-Uploader: ¿sigue abierto el programa?"
   },
   fr: {
+    help: "Aide",
     searching: "Recherche de la montre …", refresh: "rechercher", refresh_title: "Rechercher maintenant",
     setup_title: "Configuration initiale : installer l'outil Garmin",
     setup_intro: "Pour créer l'app pour ta montre, le Foto-Uploader a besoin du Connect IQ SDK gratuit de Garmin. Garmin n'autorise pas sa distribution : tu le télécharges toi-même une fois (environ 10 minutes). Cette fenêtre détecte automatiquement quand tout est prêt.",
@@ -1088,6 +1093,9 @@ async function poll() {
   }
   pollTimer = setTimeout(poll, busy() ? 800 : 2000);
 }
+
+$("helpLink").onclick = () => post("/api/openurl", { url: "https://github.com/giudicea/fenix-x7-pictures/discussions" })
+  .catch(() => window.open("https://github.com/giudicea/fenix-x7-pictures/discussions", "_blank"));
 
 $("langSel").onchange = async () => {
   LANG = $("langSel").value;

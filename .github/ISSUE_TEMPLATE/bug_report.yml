@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work (you can write in English, Deutsch, Español or Français)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For questions please use the [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) instead.
+        Please do **not** upload your developer key or private photos.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Details / log
+      description: In the Foto-Uploader click “Show details” and paste the text here.
+      render: text
+  - type: dropdown
+    id: watch
+    attributes:
+      label: Watch model
+      options:
+        - Fenix 7X / 7X Solar / 7X Sapphire Solar
+        - Fenix 7 / 7 Solar / 7 Sapphire Solar
+        - other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Foto-Uploader version
+      placeholder: e.g. 1.1.0
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: e.g. Windows 11

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question / help (Frage, pregunta, question)
+    url: https://github.com/giudicea/fenix-x7-pictures/discussions/categories/q-a
+    about: Ask questions and get help in the Discussions. Deutsch, Español and Français are welcome.
+  - name: Show your watch / share ideas
+    url: https://github.com/giudicea/fenix-x7-pictures/discussions
+    about: Show photos of the gallery on your watch or talk about ideas.

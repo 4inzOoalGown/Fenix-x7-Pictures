@@ -102,6 +102,12 @@ El reloj solo carga las teselas visibles, así necesita poca memoria.
 | `samples/` | fotos de ejemplo |
 | `packaging/`, `.github/workflows/windows.yml` | crean el programa de Windows y el instalador (GitHub Actions) |
 
+## Ayuda
+
+- **Preguntas y ayuda:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – puedes escribir en español.
+- **Algo no funciona:** [abre una incidencia](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Añade el texto de «Mostrar detalles» del Foto-Uploader.
+- No publiques nunca tu clave de desarrollador.
+
 ## Privacidad
 
 Tus fotos se quedan en tu PC y en tu reloj. Solo se puede acceder al Foto-Uploader desde tu propio PC y

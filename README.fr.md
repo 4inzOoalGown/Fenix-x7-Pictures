@@ -102,6 +102,12 @@ La montre ne charge que les tuiles visibles, elle a donc besoin de peu de mémoi
 | `samples/` | photos d'exemple |
 | `packaging/`, `.github/workflows/windows.yml` | créent le programme Windows et l'installateur (GitHub Actions) |
 
+## Aide
+
+- **Questions et aide :** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – tu peux écrire en français.
+- **Quelque chose ne marche pas :** [signale un problème](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Ajoute le texte de « Afficher les détails » du Foto-Uploader.
+- Ne publie jamais ta clé développeur.
+
 ## Confidentialité
 
 Tes photos restent sur ton PC et ta montre. Le Foto-Uploader n'est accessible que depuis ton propre PC et

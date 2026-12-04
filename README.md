@@ -104,6 +104,12 @@ The watch only loads the visible tiles, so it needs little memory.
 
 New releases: raise the version in `packaging/VERSION` and push it. GitHub then builds and publishes a new release.
 
+## Help
+
+- **Questions and help:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – English, Deutsch, Español and Français are welcome.
+- **Something does not work:** [open an issue](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Please add the text from “Show details” in the Foto-Uploader.
+- Please never post your developer key.
+
 ## Privacy
 
 Your photos stay on your PC and your watch. The Foto-Uploader can only be reached from your own PC and
