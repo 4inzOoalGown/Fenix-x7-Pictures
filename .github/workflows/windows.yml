@@ -1,4 +1,4 @@
-name: Windows-Programm
+name: Windows build
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Python-Pakete
+      - name: Python packages
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyinstaller pillow cryptography pillow-heif
@@ -41,9 +41,9 @@ jobs:
           $global:LASTEXITCODE = 0
           "version=$v" >> $env:GITHUB_OUTPUT
           "release=$release" >> $env:GITHUB_OUTPUT
-          Write-Host "Version $v, neues Release: $release"
+          Write-Host "Version $v, new release: $release"
 
-      - name: Programm bauen (PyInstaller)
+      - name: Build program (PyInstaller)
         run: |
           python packaging/make_icon.py
           pyinstaller --noconfirm --noconsole --name Foto-Uploader --icon packaging/icon.ico `
@@ -60,7 +60,7 @@ jobs:
           Move-Item $inner.FullName jre
           jre\bin\java.exe -version
 
-      - name: Programmordner zusammenstellen
+      - name: Assemble program folder
         run: |
           New-Item -ItemType Directory stage | Out-Null
           Copy-Item -Recurse dist\Foto-Uploader\* stage\
@@ -73,7 +73,7 @@ jobs:
           Move-Item jre stage\jre
           New-Item -ItemType Directory stage\photos | Out-Null
 
-      - name: Test - PowerShell-Skript
+      - name: Test - PowerShell script
         run: |
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile("$PWD\stage\tools\install_app.ps1", [ref]$null, [ref]$errors) | Out-Null
@@ -83,15 +83,15 @@ jobs:
           $json = $out | Select-Object -Last 1 | ConvertFrom-Json
           if ($null -eq $json.devices) { exit 1 }
 
-      - name: Test - Programm (Einrichtung pruefen)
+      - name: Test - setup check
         run: |
           $p = Start-Process stage\Foto-Uploader.exe -ArgumentList "--check" -Wait -PassThru -NoNewWindow -RedirectStandardOutput check.txt
           Get-Content check.txt
           $c = Get-Content check.txt -Raw | ConvertFrom-Json
-          if (-not ($c.items | Where-Object { $_.id -eq "java" -and $_.ok })) { Write-Host "Java nicht gefunden"; exit 1 }
+          if (-not ($c.items | Where-Object { $_.id -eq "java" -and $_.ok })) { Write-Host "Java not found"; exit 1 }
           if (-not $c.program) { exit 1 }
 
-      - name: Test - Bilder verarbeiten
+      - name: Test - process pictures
         run: |
           Copy-Item samples\* stage\photos\
           $p = Start-Process stage\Foto-Uploader.exe -ArgumentList "--build","--nur-bilder" -Wait -PassThru -NoNewWindow -RedirectStandardOutput build.txt
@@ -100,7 +100,7 @@ jobs:
           if (-not (Test-Path stage\resources\photos\photos.xml)) { exit 1 }
           if (-not (Test-Path stage\source\PhotoData.mc)) { exit 1 }
 
-      - name: Test - Oberflaeche
+      - name: Test - interface
         run: |
           $p = Start-Process stage\Foto-Uploader.exe -ArgumentList "--kein-browser" -PassThru
           Start-Sleep -Seconds 8
@@ -112,7 +112,7 @@ jobs:
           if ((Get-Item uhr.png).Length -lt 1000) { exit 1 }
           Stop-Process -Id $p.Id -Force
 
-      - name: Testdaten entfernen
+      - name: Remove test data
         run: |
           foreach ($d in "stage\photos", "stage\resources\photos", "stage\vorschau", "stage\.uploader", "stage\bin") {
             if (Test-Path $d) { Remove-Item -Recurse -Force $d }
@@ -120,7 +120,7 @@ jobs:
           New-Item -ItemType Directory stage\photos | Out-Null
           Remove-Item -Force -ErrorAction SilentlyContinue stage\source\PhotoData.mc
 
-      - name: Installationsprogramm (Inno Setup)
+      - name: Installer (Inno Setup)
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
@@ -134,7 +134,7 @@ jobs:
           name: Foto-Uploader-${{ steps.ver.outputs.version }}
           path: output/*
 
-      - name: Release veroeffentlichen
+      - name: Publish release
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
