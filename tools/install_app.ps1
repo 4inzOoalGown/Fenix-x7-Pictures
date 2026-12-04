@@ -1,4 +1,4 @@
-﻿# Photo Gallery - App auf die Uhr kopieren
+﻿# Photo Gallery - copy the app to the watch
 
 param(
     [string]$PrgPath = '',
@@ -14,28 +14,28 @@ $AppFileName = 'PhotoGallery.prg'
 
 function Write-Info([string]$Text)  { Write-Host "  $Text" }
 function Write-Ok([string]$Text)    { Write-Host "  $Text" -ForegroundColor Green }
-function Write-Warn([string]$Text)  { Write-Host "  WARNUNG: $Text" -ForegroundColor Yellow }
-function Write-Err([string]$Text)   { Write-Host "  FEHLER: $Text" -ForegroundColor Red }
+function Write-Warn([string]$Text)  { Write-Host "  WARNING: $Text" -ForegroundColor Yellow }
+function Write-Err([string]$Text)   { Write-Host "  ERROR: $Text" -ForegroundColor Red }
 
 function Show-ManualSteps {
     Write-Host ''
-    Write-Host '  So installierst du die App von Hand:' -ForegroundColor Cyan
-    Write-Host '   1. Uhr mit dem USB-Kabel an den PC anschliessen (Uhr entsperrt lassen).'
-    Write-Host '   2. Datei-Explorer öffnen und links auf "Dieser PC" klicken.'
-    Write-Host '   3. Die Uhr ("fenix 7X") doppelklicken, dann "Primary" bzw. "Interner Speicher".'
-    Write-Host '   4. Den Ordner GARMIN und darin den Ordner Apps öffnen.'
-    Write-Host "   5. Diese Datei hineinkopieren:"
+    Write-Host '  How to install the app manually:' -ForegroundColor Cyan
+    Write-Host '   1. Connect the watch to the PC with the USB cable.'
+    Write-Host '   2. Open File Explorer and click "This PC" on the left.'
+    Write-Host '   3. Double-click the watch ("fenix 7X"), then "Primary" or "Internal Storage".'
+    Write-Host '   4. Open the folder GARMIN and inside it the folder Apps.'
+    Write-Host "   5. Copy this file into it:"
     Write-Host "        $PrgPath"
-    Write-Host '   6. Warten, bis Windows das Kopieren beendet hat, dann das Kabel trennen.'
-    Write-Host '   7. An der Uhr: START drücken und in der Liste "Photo Gallery" wählen.'
+    Write-Host '   6. Wait until Windows has finished copying, then unplug the cable.'
+    Write-Host '   7. On the watch: press START and choose "Photo Gallery".'
     Write-Host ''
 }
 
 function Ask-YesNo([string]$Question) {
-    if ($Yes) { Write-Host "  $Question -> Ja (automatisch)"; return $true }
+    if ($Yes) { Write-Host "  $Question -> yes (automatic)"; return $true }
     while ($true) {
-        $a = Read-Host "  $Question (J/N)"
-        if ($a -match '^\s*[jJyY]') { return $true }
+        $a = Read-Host "  $Question (Y/N)"
+        if ($a -match '^\s*[jJyYsSoO]') { return $true }
         if ($a -match '^\s*[nN]')   { return $false }
     }
 }
@@ -58,17 +58,17 @@ function Test-IsModel([string]$Name) {
 
 if (-not $Detect) {
     if ((-not $PrgPath) -or (-not (Test-Path -LiteralPath $PrgPath -PathType Leaf))) {
-        Write-Err "Die App-Datei wurde nicht gefunden: $PrgPath"
-        Write-Info 'Bitte zuerst BUILD_APP.bat ausführen.'
+        Write-Err "The app file was not found: $PrgPath"
+        Write-Info 'Please run BUILD_APP.bat first.'
         exit 1
     }
     $localSize = (Get-Item -LiteralPath $PrgPath).Length
     if ($localSize -le 0) {
-        Write-Err 'Die App-Datei ist leer. Bitte BUILD_APP.bat erneut ausführen.'
+        Write-Err 'The app file is empty. Please run BUILD_APP.bat again.'
         exit 1
     }
-    Write-Info ("App-Datei: {0} ({1:N0} KB)" -f $PrgPath, ($localSize / 1KB))
-    Write-Info 'Suche die Uhr ...'
+    Write-Info ("App file: {0} ({1:N0} KB)" -f $PrgPath, ($localSize / 1KB))
+    Write-Info 'Looking for the watch ...'
 }
 
 $driveTargets = @()
@@ -114,7 +114,7 @@ try {
         } catch { }
     }
 } catch {
-    if (-not $Detect) { Write-Warn 'Die Suche nach tragbaren Geräten (MTP) ist fehlgeschlagen.' }
+    if (-not $Detect) { Write-Warn 'Searching for portable devices (MTP) failed.' }
 }
 
 $total = $driveTargets.Count + $mtpTargets.Count
@@ -132,17 +132,17 @@ if ($Detect) {
     exit 0
 }
 if ($total -eq 0) {
-    Write-Err 'Es wurde keine Garmin-Uhr mit dem Ordner GARMIN\Apps gefunden.'
-    Write-Info 'Prüfe bitte:'
-    Write-Info ' - Ist die Uhr mit einem DATEN-fähigen USB-Kabel angeschlossen (Original-Garmin-Kabel)?'
-    Write-Info ' - Ist die Uhr eingeschaltet? Zeigt sie die USB-Verbindung an?'
-    Write-Info ' - Erscheint die Uhr im Datei-Explorer unter "Dieser PC"?'
-    Write-Info ' - Ist Garmin Express geöffnet? Dann bitte schliessen und erneut versuchen.'
+    Write-Err 'No Garmin watch with the folder GARMIN\Apps was found.'
+    Write-Info 'Please check:'
+    Write-Info ' - Is the watch connected with a DATA-capable USB cable (original Garmin cable)?'
+    Write-Info ' - Is the watch switched on? Does it show the USB connection?'
+    Write-Info ' - Does the watch appear in File Explorer under "This PC"?'
+    Write-Info ' - Is Garmin Express open? Then close it and try again.'
     Show-ManualSteps
     exit 1
 }
 if ($total -gt 1) {
-    Write-Warn "Es sind mehrere Garmin-Geräte angeschlossen. Bitte nur die $ModelName anschliessen."
+    Write-Warn "Several Garmin devices are connected. Please connect only the $ModelName."
     foreach ($t in $driveTargets) { Write-Info " - $($t.Name)" }
     foreach ($t in $mtpTargets)   { Write-Info " - $($t.Name)" }
     exit 1
@@ -150,32 +150,32 @@ if ($total -gt 1) {
 
 if ($driveTargets.Count -eq 1) {
     $t = $driveTargets[0]
-    Write-Ok "Gefunden: Laufwerk $($t.Name)"
+    Write-Ok "Found: drive $($t.Name)"
     $dest = Join-Path $t.Apps $AppFileName
     if (Test-Path -LiteralPath $dest) {
-        Write-Info 'Auf der Uhr ist bereits eine Photo Gallery installiert.'
-        if (-not (Ask-YesNo 'Durch die neue Version ersetzen?')) { Write-Info 'Abgebrochen. Es wurde nichts verändert.'; exit 1 }
+        Write-Info 'Photo Gallery is already installed on the watch.'
+        if (-not (Ask-YesNo 'Replace it with the new version?')) { Write-Info 'Cancelled. Nothing was changed.'; exit 1 }
     }
     try {
         Copy-Item -LiteralPath $PrgPath -Destination $dest -Force
     } catch {
-        Write-Err "Kopieren fehlgeschlagen: $($_.Exception.Message)"
-        Write-Info 'Ist auf der Uhr genug freier Speicher? Ist das Kabel fest eingesteckt?'
+        Write-Err "Copying failed: $($_.Exception.Message)"
+        Write-Info 'Is there enough free space on the watch? Is the cable plugged in firmly?'
         Show-ManualSteps
         exit 1
     }
     if ((Get-Item -LiteralPath $dest).Length -ne $localSize) {
-        Write-Err 'Die Datei auf der Uhr hat nicht die erwartete Grösse. Bitte erneut versuchen.'
+        Write-Err 'The file on the watch does not have the expected size. Please try again.'
         exit 1
     }
-    Write-Ok "Kopiert nach $dest"
+    Write-Ok "Copied to $dest"
 }
 else {
     $t = $mtpTargets[0]
-    Write-Ok "Gefunden: $($t.Name)  ->  $($t.Storage)\GARMIN\Apps"
+    Write-Ok "Found: $($t.Name)  ->  $($t.Storage)\GARMIN\Apps"
     if (-not (Test-IsModel $t.Name)) {
-        Write-Warn "Das Gerät heisst '$($t.Name)'. Die App wurde nur für die $ModelName erstellt."
-        if (-not (Ask-YesNo 'Trotzdem kopieren?')) { Write-Info 'Abgebrochen. Es wurde nichts verändert.'; exit 1 }
+        Write-Warn "The device is called '$($t.Name)'. The app was built for the $ModelName only."
+        if (-not (Ask-YesNo 'Copy anyway?')) { Write-Info 'Cancelled. Nothing was changed.'; exit 1 }
     }
     $apps = $t.Folder
 
@@ -193,8 +193,8 @@ else {
 
     $existing = Get-AppItem
     if ($null -ne $existing) {
-        Write-Info 'Auf der Uhr ist bereits eine Photo Gallery installiert.'
-        if (-not (Ask-YesNo 'Durch die neue Version ersetzen?')) { Write-Info 'Abgebrochen. Es wurde nichts verändert.'; exit 1 }
+        Write-Info 'Photo Gallery is already installed on the watch.'
+        if (-not (Ask-YesNo 'Replace it with the new version?')) { Write-Info 'Cancelled. Nothing was changed.'; exit 1 }
 
         $moved = $false
         try {
@@ -204,7 +204,7 @@ else {
                 $old = Join-Path $backupDir $f
                 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
             }
-            Write-Info 'Alte Version wird als Sicherung in den Ordner "backup" verschoben ...'
+            Write-Info 'Moving the old version to the folder "backup" ...'
             $shell.NameSpace($backupDir).MoveHere($existing, 4 + 16)
             $moveDeadline = (Get-Date).AddSeconds(90)
             while ((Get-Date) -lt $moveDeadline) {
@@ -213,19 +213,19 @@ else {
             }
         } catch { }
         if ($moved) {
-            Write-Info 'Alte Version entfernt (Sicherung: backup\PhotoGallery.prg).'
+            Write-Info 'Old version removed (backup: backup\PhotoGallery.prg).'
             $existing = $null
         } else {
-            Write-Warn 'Die alte Version konnte nicht verschoben werden.'
-            Write-Info 'Windows fragt eventuell gleich, ob die Datei ersetzt werden soll - bitte "Ersetzen" wählen.'
+            Write-Warn 'The old version could not be moved.'
+            Write-Info 'Windows may ask whether to replace the file - please choose "Replace".'
         }
     }
 
-    Write-Info 'Kopiere die App auf die Uhr ... (bitte das Kabel nicht trennen)'
+    Write-Info 'Copying the app to the watch ... (do not unplug the cable)'
     try {
         $apps.CopyHere($PrgPath, 16)
     } catch {
-        Write-Err "Kopieren fehlgeschlagen: $($_.Exception.Message)"
+        Write-Err "Copying failed: $($_.Exception.Message)"
         Show-ManualSteps
         exit 1
     }
@@ -249,22 +249,22 @@ else {
         }
     }
     if (-not $ok) {
-        Write-Err 'Die Datei ist nach 3 Minuten noch nicht vollständig auf der Uhr angekommen.'
-        Write-Info 'Falls noch ein Windows-Kopierfenster offen ist: warten, bis es fertig ist.'
-        Write-Info 'Sonst bitte die manuelle Installation verwenden:'
+        Write-Err 'After 3 minutes the file has still not fully arrived on the watch.'
+        Write-Info 'If a Windows copy window is still open: wait until it has finished.'
+        Write-Info 'Otherwise please install manually:'
         Show-ManualSteps
         exit 1
     }
-    Write-Ok "Kopiert nach $($t.Name)\$($t.Storage)\GARMIN\Apps\$AppFileName"
+    Write-Ok "Copied to $($t.Name)\$($t.Storage)\GARMIN\Apps\$AppFileName"
 }
 
 Write-Host ''
-Write-Ok 'FERTIG - die App ist auf der Uhr.'
+Write-Ok 'DONE - the app is on the watch.'
 Write-Host ''
-Write-Info 'Nächste Schritte:'
-Write-Info ' 1. Uhr vom Kabel trennen (bei "Dieser PC"-Geräten ist kein Auswerfen nötig;'
-Write-Info '    bei einem Laufwerksbuchstaben vorher "Auswerfen" wählen).'
-Write-Info ' 2. Die Uhr installiert die App beim Trennen automatisch (kann einige Sekunden dauern).'
-Write-Info ' 3. START drücken, in der Liste "Photo Gallery" suchen und öffnen.'
-Write-Info '    Falls nicht sichtbar: ganz unten in der Liste "Hinzufügen" wählen.'
+Write-Info 'Next steps:'
+Write-Info ' 1. Unplug the watch (devices under "This PC" need no ejecting;'
+Write-Info '    with a drive letter choose "Eject" first).'
+Write-Info ' 2. The watch installs the app automatically when unplugged (takes a few seconds).'
+Write-Info ' 3. Press START, find "Photo Gallery" in the list and open it.'
+Write-Info '    If it is not visible: choose "Add" at the bottom of the list.'
 exit 0

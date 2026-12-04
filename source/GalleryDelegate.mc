@@ -10,7 +10,7 @@ class GalleryDelegate extends WatchUi.BehaviorDelegate {
         _view = view;
     }
 
-    // Tasten
+    // Buttons
 
     function onNextPage() {
         _view.upDown(1);
@@ -41,9 +41,9 @@ class GalleryDelegate extends WatchUi.BehaviorDelegate {
         }
         var menu = new WatchUi.Menu2({:title => "Photo Gallery"});
         menu.addItem(new WatchUi.MenuItem(
-            _view.isInfoOn() ? "Bildinfo aus" : "Bildinfo ein", null, :info, null));
+            _view.isInfoOn() ? PhotoData.TXT_INFO_OFF : PhotoData.TXT_INFO_ON, null, :info, null));
         menu.addItem(new WatchUi.MenuItem(
-            _view.isSlideshowOn() ? "Diashow stoppen" : "Diashow starten", null, :slideshow, null));
+            _view.isSlideshowOn() ? PhotoData.TXT_SLIDESHOW_STOP : PhotoData.TXT_SLIDESHOW_START, null, :slideshow, null));
         WatchUi.pushView(menu, new GalleryMenuDelegate(_view), WatchUi.SLIDE_IMMEDIATE);
         return true;
     }

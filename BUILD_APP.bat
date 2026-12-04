@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Photo Gallery - App erstellen
+title Photo Gallery - build the app
 
 echo.
 echo  ==============================================================
-echo   Photo Gallery fuer Garmin Fenix 7X
-echo   Bilder aus dem Ordner "photos" verarbeiten und App erstellen
+echo   Photo Gallery for Garmin Fenix 7 / 7X
+echo   Process the pictures in "photos" and build the app
 echo  ==============================================================
 echo.
 
@@ -24,29 +24,27 @@ set "RC=%ERRORLEVEL%"
 
 echo.
 if "%RC%"=="0" (
-    echo  Alles erledigt. Die App liegt in:  bin\PhotoGallery.prg
-    echo  Zum Installieren die Uhr anschliessen und INSTALL_APP.bat starten.
+    echo  All done. The app is in:  bin\PhotoGallery.prg
+    echo  To install it, connect the watch and start INSTALL_APP.bat.
 ) else (
-    echo  Es ist ein Fehler aufgetreten - siehe Meldung oben.
-    echo  Hilfe: README_DE.txt, Abschnitt "Fehlerbehebung".
+    echo  An error occurred - see the message above.
 )
 echo.
 pause
 exit /b %RC%
 
 :nopython
-echo  FEHLER: Python wurde nicht gefunden.
 echo.
-echo  Python wird fuer die Bildverarbeitung benoetigt. Einmalige Installation:
-echo    1. Im Browser oeffnen:  https://www.python.org/downloads/
-echo    2. "Download Python 3.x" anklicken und den Installer starten.
-echo    3. WICHTIG: im ersten Fenster das Haekchen
-echo       "Add python.exe to PATH" setzen.
-echo    4. "Install Now" anklicken und warten.
-echo    5. Dieses Fenster schliessen und BUILD_APP.bat erneut starten.
+echo  ERROR: Python was not found.
 echo.
-echo  Hinweis: Falls sich beim Start von "python" der Microsoft Store oeffnet,
-echo  ist Python noch nicht richtig installiert - bitte wie oben vorgehen.
+echo  One-time setup:
+echo    1. Open https://www.python.org/downloads/
+echo    2. Click "Download Python 3.x" and start the installer.
+echo    3. IMPORTANT: tick "Add python.exe to PATH" in the first window.
+echo    4. Click "Install Now", then start this file again.
+echo.
+echo  Easier: use the Windows program from
+echo  https://github.com/giudicea/fenix-x7-pictures/releases/latest
 echo.
 pause
 exit /b 1

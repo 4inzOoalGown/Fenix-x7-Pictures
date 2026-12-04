@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Photo Gallery fuer Garmin Fenix 7X / 7 - Bildverarbeitung, Zoomkacheln und Build."""
+"""Photo Gallery for Garmin Fenix 7 / 7X: image processing, zoom tiles and build."""
 
 import sys
 
 if sys.version_info < (3, 8):
-    print("FEHLER: Python 3.8 oder neuer wird benoetigt. Installiert ist "
-          + sys.version.split()[0] + ".")
-    print("Bitte die aktuelle Version von https://www.python.org/downloads/ installieren.")
+    print("ERROR: Python 3.8 or newer is required. Installed: " + sys.version.split()[0] + ".")
+    print("Please install the current version from https://www.python.org/downloads/")
     sys.exit(1)
 
 import argparse
@@ -21,13 +20,16 @@ import site
 import subprocess
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+
 try:
     sys.stdout.reconfigure(errors="replace")
     sys.stderr.reconfigure(errors="replace")
 except Exception:
     pass
 
-# Feste Werte
+# Constants
 PROJECT = Path(os.environ["PG_PROJECT"]) if os.environ.get("PG_PROJECT") else Path(__file__).resolve().parent.parent
 PHOTOS_DIR = PROJECT / "photos"
 CROP_FILE = PHOTOS_DIR / ".zuschnitt.json"
@@ -60,10 +62,13 @@ MAX_SHRINK_ROUNDS = 3
 
 
 class BuildError(Exception):
-    """Fehler mit verstaendlicher deutscher Meldung."""
+    def __init__(self, msg, key=None, **kw):
+        super().__init__(msg)
+        self.key = key
+        self.kw = kw
 
 
-# Ausgabe
+# Output
 def say(text=""):
     print(text, flush=True)
 
@@ -82,7 +87,7 @@ def step(num, total, text):
 
 def warn(text):
     for i, line in enumerate(text.splitlines()):
-        say(("  WARNUNG: " if i == 0 else "           ") + line)
+        say(("  WARNING: " if i == 0 else "           ") + line)
 
 
 def info(text):
@@ -90,7 +95,7 @@ def info(text):
         say("  " + line)
 
 
-# Einstellungen
+# Settings
 DEFAULTS = {
     "geraet": "fenix7x",
     "zoom": "ja",
@@ -108,6 +113,7 @@ DEFAULTS = {
     "max_app_kb": "24576",
     "sdk_pfad": "",
     "developer_key_pfad": "",
+    "sprache": "",
 }
 
 
@@ -117,19 +123,19 @@ def _bool(value, key):
         return True
     if v in ("nein", "n", "no", "false", "0", "aus"):
         return False
-    raise BuildError("Einstellung '{}' in einstellungen.ini muss 'ja' oder 'nein' sein "
-                     "(gefunden: '{}').".format(key, value))
+    raise BuildError("Setting '{}' in einstellungen.ini must be 'ja' or 'nein' "
+                     "(found: '{}').".format(key, value), "settings")
 
 
 def _number(value, key, lo, hi, cast=float):
     try:
         n = cast(value.strip().replace(",", "."))
     except ValueError:
-        raise BuildError("Einstellung '{}' in einstellungen.ini ist keine gueltige Zahl "
-                         "(gefunden: '{}').".format(key, value))
+        raise BuildError("Setting '{}' in einstellungen.ini is not a valid number "
+                         "(found: '{}').".format(key, value), "settings")
     if not (lo <= n <= hi):
-        raise BuildError("Einstellung '{}' muss zwischen {} und {} liegen (gefunden: {})."
-                         .format(key, lo, hi, n))
+        raise BuildError("Setting '{}' must be between {} and {} (found: {})."
+                         .format(key, lo, hi, n), "settings")
     return n
 
 
@@ -140,25 +146,24 @@ def load_settings():
         try:
             cp.read(str(SETTINGS_FILE), encoding="utf-8-sig")
         except (configparser.Error, UnicodeDecodeError) as e:
-            raise BuildError("einstellungen.ini ist fehlerhaft und kann nicht gelesen werden:\n"
-                             + str(e))
+            raise BuildError("einstellungen.ini is damaged and cannot be read:\n" + str(e), "settings")
         if cp.has_section("galerie"):
             for k, v in cp.items("galerie"):
                 if k in raw:
                     raw[k] = v
                 else:
-                    warn("Unbekannte Einstellung '{}' in einstellungen.ini wird ignoriert.".format(k))
+                    warn("Unknown setting '{}' in einstellungen.ini is ignored.".format(k))
     else:
-        warn("einstellungen.ini fehlt - es werden Standardwerte verwendet.")
+        warn("einstellungen.ini is missing - using defaults.")
 
     mode = raw["anpassung"].strip().lower()
     if mode not in ("kreis", "mittel", "voll"):
-        raise BuildError("Einstellung 'anpassung' muss 'kreis', 'mittel' oder 'voll' sein "
-                         "(gefunden: '{}').".format(raw["anpassung"]))
+        raise BuildError("Setting 'anpassung' must be 'kreis', 'mittel' or 'voll' "
+                         "(found: '{}').".format(raw["anpassung"]), "settings")
     device = raw["geraet"].strip().lower().replace(" ", "").replace("-", "")
     if device not in DEVICES:
-        raise BuildError("Einstellung 'geraet' muss 'fenix7x' oder 'fenix7' sein "
-                         "(gefunden: '{}').".format(raw["geraet"]))
+        raise BuildError("Setting 'geraet' must be 'fenix7x' or 'fenix7' "
+                         "(found: '{}').".format(raw["geraet"]), "settings")
     zoom = _bool(raw["zoom"], "zoom")
     levels = []
     if zoom:
@@ -173,10 +178,10 @@ def load_settings():
                 levels.append(z)
         levels.sort()
         if not levels:
-            raise BuildError("Einstellung 'zoom_stufen' enthaelt keine gueltige Zoomstufe "
-                             "(Beispiel: zoom_stufen = 1.5, 2, 3, 4).")
+            raise BuildError("Setting 'zoom_stufen' contains no valid zoom level "
+                             "(example: zoom_stufen = 1.5, 2, 3, 4).", "settings")
         if len(levels) > 6:
-            raise BuildError("Hoechstens 6 Zoomstufen sind moeglich (Einstellung 'zoom_stufen').")
+            raise BuildError("At most 6 zoom levels are possible (setting 'zoom_stufen').", "settings")
     return {
         "geraet": device,
         "zoom_stufen": levels,
@@ -194,17 +199,17 @@ def load_settings():
         "max_app_kb": int(_number(raw["max_app_kb"], "max_app_kb", 100, 100000, int)),
         "sdk_pfad": raw["sdk_pfad"].strip().strip('"'),
         "developer_key_pfad": raw["developer_key_pfad"].strip().strip('"'),
+        "sprache": i18n.resolve(raw["sprache"]),
     }
 
 
-# Python-Pakete
+# Python packages
 def ensure_package(module, pip_name):
     try:
         return importlib.import_module(module)
     except ImportError:
         pass
-    say("  {} ist noch nicht installiert. Installation laeuft (einmalig, Internet noetig) ..."
-        .format(pip_name))
+    say("  {} is not installed yet. Installing (once, needs internet) ...".format(pip_name))
     cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", pip_name]
     in_venv = sys.prefix != getattr(sys, "base_prefix", sys.prefix)
     if not in_venv:
@@ -227,14 +232,13 @@ def ensure_package(module, pip_name):
         except ImportError:
             pass
     raise BuildError(
-        "Das Python-Paket '{0}' konnte nicht installiert werden.\n"
-        "Moegliche Ursachen: keine Internetverbindung oder pip fehlt.\n"
-        "Loesung: Eingabeaufforderung oeffnen und eingeben:\n"
-        "    py -m pip install {0}\n"
-        "Danach BUILD_APP.bat erneut starten.".format(pip_name))
+        "The Python package '{0}' could not be installed.\n"
+        "Possible causes: no internet connection or pip missing.\n"
+        "Fix: open a command prompt and run:\n"
+        "    py -m pip install {0}".format(pip_name), "package", name=pip_name)
 
 
-# Bilder suchen
+# Photos
 def natural_key(name):
     parts = re.split(r"(\d+)", name.lower())
     return [int(p) if p.isdigit() else p for p in parts]
@@ -243,9 +247,9 @@ def natural_key(name):
 def find_photos(max_count):
     if not PHOTOS_DIR.is_dir():
         PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-        raise BuildError("Der Ordner 'photos' fehlte und wurde gerade angelegt.\n"
-                         "Bitte PNG-Bilder hineinkopieren und BUILD_APP.bat erneut starten.\n"
-                         "Ordner: {}".format(PHOTOS_DIR))
+        raise BuildError("The folder 'photos' was missing and has just been created.\n"
+                         "Please copy pictures into it and start again.\n"
+                         "Folder: {}".format(PHOTOS_DIR), "no_photos")
     files, ignored = [], []
     for p in PHOTOS_DIR.iterdir():
         if not p.is_file() or p.name.startswith(".") or p.name.lower() == "desktop.ini":
@@ -258,24 +262,24 @@ def find_photos(max_count):
             ignored.append(p.name)
     files.sort(key=lambda p: natural_key(p.name))
     if ignored:
-        warn("Diese Dateien sind keine PNG/JPG-Bilder und werden ignoriert:\n  "
+        warn("These files are not PNG/JPG pictures and are ignored:\n  "
              + "\n  ".join(sorted(ignored)))
     if not files:
-        raise BuildError("Im Ordner 'photos' wurde kein Bild gefunden.\n"
-                         "Bitte 1 bis {} PNG-Bilder hineinkopieren (z. B. bild01.png) und\n"
-                         "BUILD_APP.bat erneut starten.\nOrdner: {}".format(max_count, PHOTOS_DIR))
+        raise BuildError("No picture found in the folder 'photos'.\n"
+                         "Please copy 1 to {} pictures into it and start again.\n"
+                         "Folder: {}".format(max_count, PHOTOS_DIR), "no_photos")
     skipped = []
     if len(files) > max_count:
         skipped = files[max_count:]
         files = files[:max_count]
-        warn("Zu viele Bilder: {} gefunden, erlaubt sind {} (Einstellung max_bilder).\n"
-             "Verwendet werden die ersten {} in alphabetischer Reihenfolge.\n"
-             "Nicht verwendet: {}".format(len(files) + len(skipped), max_count, max_count,
+        warn("Too many pictures: {} found, {} allowed (setting max_bilder).\n"
+             "Using the first {} in alphabetical order.\n"
+             "Not used: {}".format(len(files) + len(skipped), max_count, max_count,
                                           ", ".join(p.name for p in skipped)))
     return files
 
 
-# SDK und Geraeteprofil
+# SDK and device profile
 def ciq_homes():
     homes = []
     override = os.environ.get("PG_CIQ_HOME")
@@ -309,9 +313,9 @@ def find_monkeyc(settings):
         p = _monkeyc_in(settings["sdk_pfad"])
         if p:
             return p
-        raise BuildError("Im eingestellten SDK-Pfad wurde kein Compiler (bin\\monkeyc.bat) gefunden:\n"
-                         "  {}\nBitte 'sdk_pfad' in einstellungen.ini pruefen oder leer lassen."
-                         .format(settings["sdk_pfad"]))
+        raise BuildError("No compiler (bin\\monkeyc.bat) found in the configured SDK path:\n"
+                         "  {}\nPlease check 'sdk_pfad' in einstellungen.ini or leave it empty."
+                         .format(settings["sdk_pfad"]), "sdk_missing")
     for home in ciq_homes():
         cfg = home / "current-sdk.cfg"
         if cfg.is_file():
@@ -337,21 +341,16 @@ def find_monkeyc(settings):
     return None
 
 
-SDK_HELP = """Das Garmin Connect IQ SDK wurde nicht gefunden.
+SDK_HELP = """The Garmin Connect IQ SDK was not found.
 
-Einmalige Installation (ca. 15 Minuten):
-  1. Im Browser oeffnen:  https://developer.garmin.com/connect-iq/sdk/
-  2. Den "SDK Manager" fuer Windows herunterladen und starten.
-  3. Mit dem Garmin-Konto anmelden (dasselbe wie fuer Garmin Connect).
-  4. Im Bereich "SDK": die neueste Version herunterladen und als
-     aktuelles SDK verwenden ("Use as current SDK" o. ae.).
-  5. Im Bereich "Devices": nach "fenix 7X" suchen und genau dieses
-     Geraet herunterladen (bzw. das in einstellungen.ini gewaehlte Modell).
-  6. Falls noch nicht vorhanden: Java installieren (siehe README_DE.txt).
-  7. BUILD_APP.bat erneut starten.
-
-Falls das SDK an einem ungewoehnlichen Ort liegt, den Pfad in
-einstellungen.ini unter 'sdk_pfad' eintragen."""
+One-time setup (about 15 minutes):
+  1. Open https://developer.garmin.com/connect-iq/sdk/
+  2. Download and start the "SDK Manager" for Windows.
+  3. Sign in with your Garmin account (the same as for Garmin Connect).
+  4. In "SDK": download the latest version and use it as the current SDK.
+  5. In "Devices": search for "fenix 7X" (or the model set in
+     einstellungen.ini) and download exactly this device.
+  6. Start again."""
 
 
 def find_device_dir():
@@ -395,7 +394,7 @@ def read_device_profile(device_dir):
         try:
             data = json.loads(f.read_text(encoding="utf-8-sig", errors="replace"))
         except (OSError, ValueError):
-            warn("{} im Geraeteprofil ist nicht lesbar.".format(fname))
+            warn("{} in the device profile is not readable.".format(fname))
             continue
         prof["files"].append(fname)
         for d in _walk(data):
@@ -432,7 +431,7 @@ def default_palette():
     return [(r << 16) | (g << 8) | b for r in levels for g in levels for b in levels]
 
 
-# Bildverarbeitung
+# Image processing
 def target_size(w, h, screen, mode, upscale, factor):
     sw, sh = screen
     diameter = min(sw, sh)
@@ -453,7 +452,7 @@ def target_size(w, h, screen, mode, upscale, factor):
 
 
 def safe_display_name(path):
-    name = re.sub(r"^\d{1,3}_(?=.)", "", path.stem)
+    name = re.sub(r"^\d{1,3}_(?=.)", "", path.stem).replace("_", " ")
     out = []
     for ch in name:
         if ch in '"\\':
@@ -462,7 +461,7 @@ def safe_display_name(path):
             out.append(ch)
         else:
             out.append("_")
-    s = "".join(out).strip() or "Bild"
+    s = "".join(out).strip() or "Photo"
     if len(s) > MAX_NAME_LEN:
         s = s[:MAX_NAME_LEN - 2] + ".."
     return s
@@ -496,7 +495,7 @@ def load_crops():
     try:
         data = json.loads(CROP_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        warn("photos/.zuschnitt.json ist nicht lesbar - Bilder werden ohne Zuschnitt verwendet.")
+        warn("photos/.zuschnitt.json is not readable - pictures are used without cropping.")
         return {}
     out = {}
     if isinstance(data, dict):
@@ -524,21 +523,21 @@ CROPS = {}
 
 
 def load_image(Image, ImageOps, path):
-    """Oeffnet ein Bild robust. Gibt (Bild, Fehlertext) zurueck."""
+    """Open a picture. Returns (image, error)."""
     try:
         if path.stat().st_size == 0:
-            return None, "Die Datei ist leer (0 Byte)."
+            return None, "The file is empty (0 bytes)."
         with Image.open(str(path)) as probe:
             probe.verify()
         im = Image.open(str(path))
         im.load()
     except Image.DecompressionBombError:
-        return None, "Das Bild ist zu gross (ueber {} Mio. Pixel). Bitte vorher verkleinern.".format(
+        return None, "The picture is too large (over {} million pixels). Please make it smaller first.".format(
             MAX_SOURCE_PIXELS // 1_000_000)
     except MemoryError:
-        return None, "Nicht genug Arbeitsspeicher auf dem PC fuer dieses Bild. Bitte vorher verkleinern."
+        return None, "Not enough memory on this PC for this picture. Please make it smaller first."
     except Exception as e:
-        return None, "Die Datei ist beschaedigt oder kein gueltiges Bild ({}).".format(
+        return None, "The file is damaged or not a valid picture ({}).".format(
             type(e).__name__)
     try:
         im = ImageOps.exif_transpose(im)
@@ -601,13 +600,13 @@ class Pipeline:
         return (w * h * bits + 7) // 8, len(colors)
 
 
-def zoom_label(z):
+def zoom_label(z, lang="de"):
     s = ("{:.2f}".format(z)).rstrip("0").rstrip(".")
-    return s.replace(".", ",") + "x"
+    return (s if lang == "en" else s.replace(".", ",")) + "x"
 
 
 def tile_rect(i, j, tile, ox, oy, wz, hz):
-    """Bereich (im gezoomten Bild) der Kachel in Spalte i, Zeile j."""
+    """Area of tile (i, j) in the zoomed picture."""
     x0 = max(i * tile, ox) - ox
     y0 = max(j * tile, oy) - oy
     x1 = min((i + 1) * tile, ox + wz) - ox
@@ -642,8 +641,8 @@ def make_zoom_levels(pipe, rgb, base_size, levels, tile, num):
                 tiles.append("Z{:02d}_{}_{:02d}".format(num, li, k))
         from PIL import ImageChops
         if ImageChops.difference(check, zoomed).getbbox() is not None:
-            raise BuildError("Interner Fehler: Zoomkacheln decken das Bild nicht exakt ab "
-                             "(Bild {}, Stufe {}).".format(num, li))
+            raise BuildError("Internal error: zoom tiles do not cover the picture exactly "
+                             "(picture {}, level {}).".format(num, li))
         out.append({"z": z, "size": (wz, hz), "cols": cols, "rows": rows, "ox": ox, "oy": oy,
                     "tiles": tiles,
                     "est_bytes": est, "upscaled": wz > rgb.size[0] * 1.01})
@@ -681,10 +680,10 @@ def process_images(PIL, files, settings, screen, palette, factor):
             zooms = make_zoom_levels(pipe, rgb, (tw, th), settings["zoom_stufen"], tile, num)
             del rgb
         except MemoryError:
-            broken.append((path.name, "Nicht genug Arbeitsspeicher auf dem PC fuer dieses Bild."))
+            broken.append((path.name, "Not enough memory on this PC for this picture."))
             continue
         except Exception as e:
-            broken.append((path.name, "Verarbeitung fehlgeschlagen ({}: {}).".format(
+            broken.append((path.name, "Processing failed ({}: {}).".format(
                 type(e).__name__, e)))
             continue
         entries.append({
@@ -698,7 +697,7 @@ def process_images(PIL, files, settings, screen, palette, factor):
 
 def write_resources(entries):
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-             "<!-- Automatisch erzeugt von tools/build.py -->",
+             "<!-- Generated by tools/build.py -->",
              "<drawables>"]
     for e in entries:
         lines.append('    <bitmap id="{}" filename="{}" dithering="none" />'.format(e["id"], e["res"]))
@@ -720,7 +719,11 @@ def write_photo_data(entries, settings, screen):
     names = ",\n            ".join(mc_string(e["name"]) for e in entries)
     widths = ", ".join(str(e["size"][0]) for e in entries)
     heights = ", ".join(str(e["size"][1]) for e in entries)
-    labels = ", ".join(mc_string(zoom_label(z)) for z in [1.0] + settings["zoom_stufen"])
+    lang = settings["sprache"]
+    labels = ", ".join(mc_string(zoom_label(z, lang)) for z in [1.0] + settings["zoom_stufen"])
+    texts = "\n".join("    const TXT_{} = {};".format(k[2:].upper(), mc_string(i18n.tr(k, lang)))
+                      for k in ("w_no_photos", "w_info_on", "w_info_off", "w_slideshow_start",
+                                "w_slideshow_stop", "w_auto", "w_pan_v", "w_pan_h", "w_zoom"))
 
     branches = []
     for idx, e in enumerate(entries):
@@ -734,7 +737,7 @@ def write_photo_data(entries, settings, screen):
                                     ids=tile_ids))
     zoom_fn = "\n".join(branches) if branches else ""
 
-    src = """// Automatisch erzeugt von tools/build.py
+    src = """// Generated by tools/build.py
 
 import Toybox.Lang;
 
@@ -744,6 +747,8 @@ module PhotoData {{
     const SHOW_INFO_AT_START = {info};
 
     const CONTROLS_HIDE_MS = {hide_ms};
+
+{texts}
 
     const SCREEN = {screen};
     const TILE = {tile};
@@ -782,7 +787,7 @@ module PhotoData {{
 """.format(ms=ms, info="true" if settings["info_beim_start"] else "false",
            hide_ms=int(round(settings["touch_ausblenden_sekunden"] * 1000)),
            screen=screen[0], tile=screen[0] // 2, ids=ids, names=names, widths=widths,
-           heights=heights, labels=labels, zoom_fn=zoom_fn)
+           heights=heights, labels=labels, zoom_fn=zoom_fn, texts=texts)
     PHOTO_DATA_MC.write_text(src, encoding="utf-8")
 
 
@@ -816,7 +821,7 @@ def compose_view(Image, entry, zoom_index, vx, vy, screen, cache=None):
 
 
 def place_view(target, size, S, t):
-    """Wie GalleryView.placeView()."""
+    """Same as GalleryView.placeView()."""
     if size <= S:
         return int((size - S) / 2)
     v = max(0, int(target))
@@ -844,7 +849,7 @@ def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
                             num, zi + 1, k))) as ti:
                         x0, y0, x1, y1 = tile_rect(i, j, t, ox, oy, wz, hz)
                         if ti.size != (x1 - x0, y1 - y0):
-                            raise BuildError("Interner Fehler: Kachel {} hat falsche Groesse.".format(k))
+                            raise BuildError("Internal error: tile {} has the wrong size.".format(k))
                         full.paste(ti.convert("RGB"), (x0 + ox, y0 + oy))
             def positions(size, step):
                 if size <= S:
@@ -865,11 +870,11 @@ def self_test_tiles(PIL, entries, settings, pipe_palette, screen):
                     ref.paste(full.crop((max(0, vx), max(0, vy), min(pw, vx + S), min(ph, vy + S))),
                               (max(0, -vx), max(0, -vy)))
                     if ImageChops.difference(view, ref).getbbox() is not None:
-                        raise BuildError("Interner Fehler im Zoom-Selbsttest (Bild {}, Stufe {}, "
-                                         "Ausschnitt {},{}).".format(num, zi + 1, vx, vy))
+                        raise BuildError("Internal error in the zoom self-test (picture {}, level {}, "
+                                         "view {},{}).".format(num, zi + 1, vx, vy))
                     checked += 1
     if max_loaded > 4 or max_free > 9:
-        raise BuildError("Interner Fehler: Ein Ausschnitt braucht zu viele Kacheln ({} / {}).".format(
+        raise BuildError("Internal error: a view needs too many tiles ({} / {}).".format(
             max_loaded, max_free))
     return checked, max_loaded, max_free
 
@@ -939,8 +944,7 @@ def make_icon(PIL, icon_size):
                         return
             m.resize(tuple(icon_size), getattr(Image, "Resampling", Image).LANCZOS).save(str(ICON_FILE))
     except Exception as e:
-        warn("Launcher-Icon konnte nicht angepasst werden ({}). Das vorhandene Icon wird verwendet."
-             .format(e))
+        warn("Launcher icon could not be resized ({}). Using the existing icon.".format(e))
 
 
 # Developer Key
@@ -948,14 +952,14 @@ def ensure_developer_key(settings):
     if settings["developer_key_pfad"]:
         p = Path(settings["developer_key_pfad"])
         if not p.is_file():
-            raise BuildError("Der eingestellte Developer Key wurde nicht gefunden:\n  {}\n"
-                             "Bitte 'developer_key_pfad' in einstellungen.ini pruefen oder leer lassen."
-                             .format(p))
+            raise BuildError("The configured developer key was not found:\n  {}\n"
+                             "Please check 'developer_key_pfad' in einstellungen.ini or leave it empty."
+                             .format(p), "key")
         return p, False
     if DEFAULT_KEY.is_file() and DEFAULT_KEY.stat().st_size > 0:
         return DEFAULT_KEY, False
     KEY_DIR.mkdir(exist_ok=True)
-    info("Kein Developer Key vorhanden - es wird einmalig ein neuer erzeugt ...")
+    info("No developer key yet - creating one (only once) ...")
     try:
         ensure_package("cryptography", "cryptography")
         from cryptography.hazmat.primitives.asymmetric import rsa
@@ -969,7 +973,7 @@ def ensure_developer_key(settings):
     except BuildError:
         pass
     except Exception as e:
-        warn("Key-Erzeugung mit Python fehlgeschlagen ({}).".format(e))
+        warn("Creating the key with Python failed ({}).".format(e))
     openssl = shutil.which("openssl")
     if openssl:
         pem = KEY_DIR / "developer_key.pem"
@@ -982,35 +986,29 @@ def ensure_developer_key(settings):
         except (OSError, subprocess.CalledProcessError):
             pass
     raise BuildError(
-        "Es konnte kein Developer Key erzeugt werden.\n"
-        "Loesung A: Internetverbindung herstellen und BUILD_APP.bat erneut starten\n"
-        "           (das Paket 'cryptography' wird dann automatisch installiert).\n"
-        "Loesung B: In Visual Studio Code mit der Monkey C Extension den Befehl\n"
-        "           'Monkey C: Generate a Developer Key' ausfuehren und den Pfad zur\n"
-        "           .der-Datei in einstellungen.ini unter 'developer_key_pfad' eintragen.")
+        "No developer key could be created.\n"
+        "Fix A: connect to the internet and start again (the package 'cryptography' is\n"
+        "       then installed automatically).\n"
+        "Fix B: run 'Monkey C: Generate a Developer Key' in Visual Studio Code and enter\n"
+        "       the path of the .der file as 'developer_key_pfad' in einstellungen.ini.", "key")
 
 
-# Kompilieren
+# Compile
 ERROR_HINTS = [
     (r"(invalid|unknown|not a valid|no such).{0,40}device|device.{0,40}(not found|not installed|invalid)",
-     "Das Geraeteprofil fehlt im SDK. Bitte im SDK Manager unter 'Devices'\n"
-     "das Geraet herunterladen (fenix 7X bzw. das in einstellungen.ini gewaehlte)."),
+     "hint_device", "The device profile is missing in the SDK. Download the device in the SDK Manager under 'Devices'."),
     (r"private key|developer key|signing key|unable to sign|keyspec|invalid key",
-     "Problem mit dem Developer Key. Loesung: den Ordner 'developer_key' umbenennen\n"
-     "(z. B. in 'developer_key_alt') und BUILD_APP.bat erneut starten - es wird ein\n"
-     "neuer Key erzeugt."),
+     "hint_key", "Problem with the developer key. Rename the folder 'developer_key' and start again - a new key is created."),
     (r"undefined symbol|cannot find symbol|could not find symbol|not available|not supported|"
      r"api level|minapilevel",
-     "Eine verwendete Garmin-Funktion ist fuer dieses Geraet/SDK nicht verfuegbar\n"
-     "(nicht unterstuetzte API). Bitte das SDK im SDK Manager aktualisieren."),
+     "hint_api", "A Garmin function is not available for this device/SDK. Please update the SDK in the SDK Manager."),
     (r"outofmemory|java heap|could not reserve|could not create the java virtual machine",
-     "Java hat nicht genug Arbeitsspeicher. Andere Programme schliessen und erneut versuchen."),
+     "hint_memory", "Java does not have enough memory. Close other programs and try again."),
     (r"(java|javaw).{0,30}(not recognized|nicht erkannt|not found|nicht gefunden)|"
      r"no java runtime|unable to locate a java",
-     "Java wurde nicht gefunden. Bitte Java installieren (siehe README_DE.txt)."),
+     "hint_java", "Java was not found. Please install Java."),
     (r"\.png|bitmap|image",
-     "Problem mit einer Bilddatei. Bitte das betroffene Bild in photos/ pruefen oder\n"
-     "durch eine andere Datei ersetzen."),
+     "hint_image", "Problem with a picture file. Please check or replace the picture."),
 ]
 
 
@@ -1027,29 +1025,29 @@ def compile_app(monkeyc, key):
                                 encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as e:
-        raise BuildError("Der Compiler konnte nicht gestartet werden ({}).\n"
-                         "Ist das SDK vollstaendig installiert und Java vorhanden?".format(e))
+        raise BuildError("The compiler could not be started ({}).\n"
+                         "Is the SDK fully installed and Java available?".format(e), "compiler_start")
     output = result.stdout or ""
     lines = [l for l in output.splitlines() if l.strip()]
     for l in lines[-40:]:
         say("    | " + l)
     if result.returncode != 0 or not PRG_FILE.is_file() or PRG_FILE.stat().st_size == 0:
-        hints = []
+        hints, keys = [], []
         err_lines = [l for l in lines if re.search(r"error|fehler|exception", l, re.I)]
         low = "\n".join(err_lines or lines).lower()
-        for pattern, hint in ERROR_HINTS:
-            if re.search(pattern, low) and hint not in hints:
+        for pattern, key, hint in ERROR_HINTS:
+            if re.search(pattern, low) and key not in keys:
+                keys.append(key)
                 hints.append(hint)
-        msg = "Das Kompilieren ist fehlgeschlagen (Rueckgabewert {}).\n".format(result.returncode)
+        msg = "Compiling failed (exit code {}).\n".format(result.returncode)
         if hints:
-            msg += "Wahrscheinliche Ursache:\n- " + "\n- ".join(h.replace("\n", "\n  ") for h in hints)
+            msg += "Probable cause:\n- " + "\n- ".join(hints)
         else:
-            msg += ("Die genaue Meldung steht oben in den Zeilen mit '|'.\n"
-                    "Tipp: README_DE.txt, Abschnitt 'Fehlerbehebung'.")
-        raise BuildError(msg)
+            msg += "The exact message is in the lines starting with '|' above."
+        raise BuildError(msg, "compile", hints=keys)
 
 
-# Hauptablauf
+# Main
 def kb(n):
     return "{:,.0f} KB".format(n / 1024.0).replace(",", "'")
 
@@ -1058,58 +1056,58 @@ def update_manifest(device_id):
     try:
         text = MANIFEST.read_text(encoding="utf-8")
     except OSError:
-        raise BuildError("manifest.xml fehlt oder ist nicht lesbar. Bitte das Projekt neu entpacken.")
+        raise BuildError("manifest.xml is missing or not readable. Please reinstall the program.", "damaged")
     new, n = re.subn(r'<iq:product id="[^"]*"\s*/>', '<iq:product id="{}"/>'.format(device_id), text)
     if n != 1:
-        raise BuildError("manifest.xml wurde veraendert und enthaelt nicht genau ein Geraet.\n"
-                         "Bitte die Original-manifest.xml aus dem ZIP wiederherstellen.")
+        raise BuildError("manifest.xml was changed and does not contain exactly one device.\n"
+                         "Please restore the original manifest.xml.", "damaged")
     if new != text:
         MANIFEST.write_text(new, encoding="utf-8")
 
 
 def too_big_message(est, settings):
-    return ("Die App waere etwa {} gross (Sicherheitswert max_app_kb: {} KB).\n"
-            "Die Zoomkacheln brauchen viel Platz. Moeglichkeiten in einstellungen.ini:\n"
-            "  - weniger Bilder in den Ordner 'photos' legen\n"
-            "  - hoechste Zoomstufe weglassen, z. B.  zoom_stufen = 1.5, 2, 3\n"
-            "  - 'anpassung = kreis' verwenden (kleinere Grundbilder)\n"
-            "  - 'max_app_kb' erhoehen (auf eigenes Risiko, siehe README_DE.txt)\n"
-            "  - Zoom ausschalten:  zoom = nein".format(kb(est), settings["max_app_kb"]))
+    return ("The app would be about {} (safety limit max_app_kb: {} KB).\n"
+            "The zoom tiles need a lot of space. Options:\n"
+            "  - use fewer pictures\n"
+            "  - drop the highest zoom level, e.g. zoom_stufen = 1.5, 2, 3\n"
+            "  - use 'anpassung = kreis' (smaller base pictures)\n"
+            "  - raise 'max_app_kb' (at your own risk)\n"
+            "  - turn zoom off: zoom = nein".format(kb(est), settings["max_app_kb"]))
 
 
 def run_simulator(settings):
-    headline("Photo Gallery im Garmin-Simulator testen ({})".format(DEVICE_NAME))
+    headline("Photo Gallery in the Garmin simulator ({})".format(DEVICE_NAME))
     if not PRG_FILE.is_file():
-        raise BuildError("bin\\PhotoGallery.prg fehlt. Bitte zuerst BUILD_APP.bat ausfuehren.")
+        raise BuildError("bin\\PhotoGallery.prg is missing. Please run BUILD_APP.bat first.")
     monkeyc = find_monkeyc(settings)
     if monkeyc is None:
-        raise BuildError(SDK_HELP)
+        raise BuildError(SDK_HELP, "sdk_missing")
     bindir = monkeyc.parent
     ext = ".bat" if monkeyc.suffix.lower() == ".bat" else ""
     sim = bindir / ("connectiq" + ext)
     monkeydo = bindir / ("monkeydo" + ext)
     for f in (sim, monkeydo):
         if not f.is_file():
-            raise BuildError("Im SDK fehlt {}. Bitte das SDK im SDK Manager neu installieren.".format(f.name))
-    info("Starte den Simulator ...")
+            raise BuildError("{} is missing in the SDK. Please reinstall the SDK in the SDK Manager.".format(f.name))
+    info("Starting the simulator ...")
     try:
         subprocess.Popen([str(sim)], cwd=str(bindir))
     except OSError as e:
-        raise BuildError("Der Simulator konnte nicht gestartet werden ({}).".format(e))
+        raise BuildError("The simulator could not be started ({}).".format(e))
     import time
     time.sleep(8)
-    info("Lade die App in den Simulator ...")
+    info("Loading the app into the simulator ...")
     for attempt in range(3):
         r = subprocess.run([str(monkeydo), str(PRG_FILE), DEVICE_ID], cwd=str(PROJECT))
         if r.returncode == 0:
             break
         time.sleep(5)
     else:
-        raise BuildError("Die App konnte nicht in den Simulator geladen werden.\n"
-                         "Tipp: Simulator-Fenster offen lassen und TEST_SIMULATOR.bat erneut starten.")
+        raise BuildError("The app could not be loaded into the simulator.\n"
+                         "Tip: keep the simulator window open and start TEST_SIMULATOR.bat again.")
     info("")
-    info("Die App laeuft im Simulator. Tasten: auf die Knoepfe der abgebildeten Uhr klicken.")
-    info("Speicher pruefen: im Simulator-Menue 'File' -> 'View Memory'.")
+    info("The app is running in the simulator. Buttons: click the buttons of the watch.")
+    info("Memory: simulator menu 'File' -> 'View Memory'.")
     return 0
 
 
@@ -1117,9 +1115,9 @@ def main(argv=None):
     global DEVICE_ID, DEVICE_NAME
     parser = argparse.ArgumentParser(description="Photo Gallery Build")
     parser.add_argument("--nur-bilder", action="store_true",
-                        help="Nur Bilder verarbeiten, nicht kompilieren")
+                        help="only process pictures, do not compile")
     parser.add_argument("--simulator", action="store_true",
-                        help="Fertige App im Connect IQ Simulator starten")
+                        help="start the built app in the Connect IQ simulator")
     args = parser.parse_args(argv)
     if args.simulator:
         settings = load_settings()
@@ -1128,88 +1126,88 @@ def main(argv=None):
         return run_simulator(settings)
     total = 6 if args.nur_bilder else 8
 
-    headline("Photo Gallery fuer Garmin - App erstellen")
+    headline("Photo Gallery - building the app")
 
-    step(1, total, "Einstellungen lesen")
+    step(1, total, "Reading settings")
     settings = load_settings()
     DEVICE_ID = settings["geraet"]
     DEVICE_NAME = DEVICES[DEVICE_ID]["name"]
     zoom_on = bool(settings["zoom_stufen"])
-    info("Geraet: {} ({})".format(DEVICE_NAME, DEVICE_ID))
-    info("Anpassung: {}, max. Bilder: {}, Dithering: {}, Diashow: {} s".format(
+    info("Device: {} ({})".format(DEVICE_NAME, DEVICE_ID))
+    info("Fit: {}, max. pictures: {}, dithering: {}, slideshow: {} s".format(
         settings["anpassung"], settings["max_bilder"], "ja" if settings["dithering"] else "nein",
         settings["diashow_sekunden"]))
     info("Zoom: {}".format(", ".join(zoom_label(z) for z in [1.0] + settings["zoom_stufen"])
-                           if zoom_on else "aus"))
+                           if zoom_on else "off"))
     update_manifest(DEVICE_ID)
 
-    step(2, total, "Python-Pakete pruefen")
+    step(2, total, "Checking Python packages")
     ensure_package("PIL", "Pillow")
     from PIL import Image, ImageOps, ImageEnhance, ImageFilter
     import PIL as _pil
     Image.MAX_IMAGE_PIXELS = MAX_SOURCE_PIXELS
     PIL = (Image, ImageOps, ImageEnhance, ImageFilter)
-    info("Pillow {} ist bereit.".format(getattr(_pil, "__version__", "?")))
+    info("Pillow {} is ready.".format(getattr(_pil, "__version__", "?")))
 
-    step(3, total, "Bilder im Ordner 'photos' suchen")
+    step(3, total, "Finding pictures in 'photos'")
     files = find_photos(settings["max_bilder"])
     CROPS.clear()
     CROPS.update(load_crops())
-    info("{} Bild(er) gefunden (alphabetisch sortiert):".format(len(files)))
+    info("{} picture(s) found (alphabetical order):".format(len(files)))
     for i, f in enumerate(files, 1):
-        info("  {:2d}. {}{}".format(i, f.name, "  (zugeschnitten)" if crop_key(f) in CROPS else ""))
+        info("  {:2d}. {}{}".format(i, f.name, "  (cropped)" if crop_key(f) in CROPS else ""))
 
-    step(4, total, "Garmin SDK und Geraeteprofil '{}' pruefen".format(DEVICE_ID))
+    step(4, total, "Checking Garmin SDK and device profile '{}'".format(DEVICE_ID))
     monkeyc = None if args.nur_bilder else find_monkeyc(settings)
     device_dir = find_device_dir()
     prof = read_device_profile(device_dir)
     if not args.nur_bilder:
         if monkeyc is None:
-            raise BuildError(SDK_HELP)
-        info("SDK-Compiler gefunden: {}".format(monkeyc))
+            raise BuildError(SDK_HELP, "sdk_missing")
+        info("SDK compiler: {}".format(monkeyc))
         if device_dir is None:
             raise BuildError(
-                "Das Geraeteprofil '{0}' ist nicht installiert.\n"
-                "Loesung: SDK Manager starten -> Bereich 'Devices' -> '{1}' suchen ->\n"
-                "genau dieses Modell herunterladen. Danach BUILD_APP.bat erneut starten."
-                .format(DEVICE_ID, DEVICE_NAME.replace("Fenix", "fenix")))
+                "The device profile '{0}' is not installed.\n"
+                "Fix: start the SDK Manager -> 'Devices' -> search for '{1}' ->\n"
+                "download exactly this model, then start again."
+                .format(DEVICE_ID, DEVICE_NAME.replace("Fenix", "fenix")),
+                "device_missing", device=DEVICE_NAME.replace("Fenix", "fenix"))
         if not (shutil.which("java") or os.environ.get("JAVA_HOME")):
-            warn("Java wurde nicht gefunden. Der Garmin-Compiler benoetigt Java.\n"
-                 "Falls das Kompilieren gleich fehlschlaegt: Java installieren\n"
-                 "(siehe README_DE.txt, Abschnitt 'Einmalige Vorbereitung').")
+            warn("Java was not found. The Garmin compiler needs Java.\n"
+                 "If compiling fails: please install Java.")
     if device_dir is not None:
-        info("Geraeteprofil: {} (gelesen: {})".format(device_dir, ", ".join(prof["files"]) or "-"))
+        info("Device profile: {} (read: {})".format(device_dir, ", ".join(prof["files"]) or "-"))
     screen = prof["screen"] or DEVICES[DEVICE_ID]["screen"]
     if screen[0] != screen[1] or screen[0] % 2:
-        raise BuildError("Unerwartete Displaygroesse {}x{} - dieses Projekt unterstuetzt nur runde\n"
-                         "Displays mit gerader Pixelzahl (Fenix 7 / 7X).".format(*screen))
+        raise BuildError("Unexpected display size {}x{} - this project only supports round\n"
+                         "displays with an even pixel count (Fenix 7 / 7X).".format(*screen))
     palette = prof["palette"] or default_palette()
     icon_size = prof["icon"] or FALLBACK_ICON
-    info("Display: {} x {} Pixel {}".format(screen[0], screen[1],
-         "(laut SDK)" if prof["screen"] else "(Standardwert, Profil nicht gelesen)"))
-    info("Farbpalette: {} Farben {}".format(len(palette),
-         "(laut SDK)" if prof["palette"] else "(Standard-64-Farben-Palette)"))
+    info("Display: {} x {} pixels {}".format(screen[0], screen[1],
+         "(from SDK)" if prof["screen"] else "(default, profile not read)"))
+    info("Palette: {} colors {}".format(len(palette),
+         "(from SDK)" if prof["palette"] else "(default 64-color palette)"))
     if prof["memory"]:
-        info("Speichergrenze fuer Watch-Apps laut SDK: {}".format(kb(prof["memory"])))
+        info("Memory limit for watch apps (SDK): {}".format(kb(prof["memory"])))
     else:
-        info("Speichergrenze fuer Watch-Apps: im Geraeteprofil nicht gefunden"
-             + (" (kein SDK-Zugriff)." if device_dir is None else "."))
+        info("Memory limit for watch apps: not found in the device profile"
+             + (" (no SDK)." if device_dir is None else "."))
     tile = screen[0] // 2
     peak_zoom = (screen[0] * screen[1] * 9) // 4
 
     factor = 1.0
     entries = None
     for round_no in range(MAX_SHRINK_ROUNDS + 1):
-        step(5, total, "Bilder optimieren" + ("" if factor == 1.0 else
-                                              " (verkleinert auf {:.0%})".format(factor)))
+        step(5, total, "Optimizing pictures" + ("" if factor == 1.0 else
+                                                " (scaled to {:.0%})".format(factor)))
         if zoom_on:
-            info("Zoomkacheln werden aus den Originalfotos erzeugt - das dauert etwas ...")
+            info("Creating zoom tiles from the original photos - this takes a moment ...")
         entries, broken = process_images(PIL, files, settings, screen, palette, factor)
         for name, err in broken:
-            warn("'{}' wird uebersprungen: {}".format(name, err))
+            warn("'{}' is skipped: {}".format(name, err))
         if not entries:
-            raise BuildError("Keines der Bilder konnte verarbeitet werden (alle beschaedigt oder\n"
-                             "ungueltig). Bitte gueltige PNG-Dateien in den Ordner 'photos' kopieren.")
+            raise BuildError("None of the pictures could be processed (all damaged or invalid).",
+                             "all_broken")
         base_total = sum(e["est_bytes"] for e in entries)
         zoom_total = sum(e["zoom_bytes"] for e in entries)
         est_total = base_total + zoom_total
@@ -1217,25 +1215,26 @@ def main(argv=None):
         for i, e in enumerate(entries, 1):
             ztxt = ""
             if e["zooms"]:
-                ztxt = "  Zoom: {} Kacheln".format(sum(len(z["tiles"]) for z in e["zooms"]))
+                ztxt = "  zoom: {} tiles".format(sum(len(z["tiles"]) for z in e["zooms"]))
                 if any(z["upscaled"] for z in e["zooms"]):
-                    ztxt += " (Original zu klein fuer hohe Zoomstufen)"
+                    ztxt += " (original too small for high zoom levels)"
             info("{:2d}. {:<20} {:>5}x{:<5} -> {:>3}x{:<3}{}".format(
                 i, e["src"].name[:20], e["orig"][0], e["orig"][1], e["size"][0], e["size"][1], ztxt))
-        info("Geschaetzte Groesse: Bilder {}, Zoomkacheln {}, gesamt {}".format(
+        info("Estimated size: pictures {}, zoom tiles {}, total {}".format(
             kb(base_total), kb(zoom_total), kb(est_total)))
-        info("Hoechster Bildspeicher auf der Uhr: ca. {} (beim Ziehen, 9 Kacheln);".format(kb(biggest)))
+        info("Peak picture memory on the watch: about {} (dragging, 9 tiles);".format(kb(biggest)))
         if zoom_on:
-            info("normale Ansicht und Tasten: ca. {}.".format(kb(screen[0] * screen[1])))
+            info("normal view and buttons: about {}.".format(kb(screen[0] * screen[1])))
 
         need_shrink = False
         if prof["memory"] and biggest > prof["memory"] * 0.5:
-            warn("Ein Bild bzw. ein Zoom-Ausschnitt belegt mehr als die Haelfte des App-Speichers laut SDK.")
+            warn("A picture or zoom view uses more than half of the app memory (SDK).")
             need_shrink = True
         if est_total > settings["max_app_kb"] * 1024 * 0.9:
             if zoom_on:
-                raise BuildError(too_big_message(est_total, settings))
-            warn("Die Bilder sind zusammen groesser als der Sicherheitswert max_app_kb.")
+                raise BuildError(too_big_message(est_total, settings), "too_big",
+                                 size=kb(est_total), limit=settings["max_app_kb"])
+            warn("The pictures together are larger than the safety limit max_app_kb.")
             need_shrink = True
         if need_shrink and round_no < MAX_SHRINK_ROUNDS and factor > MIN_SCALE_FACTOR:
             factor = max(MIN_SCALE_FACTOR, factor * 0.85)
@@ -1246,53 +1245,55 @@ def main(argv=None):
         make_icon(PIL, icon_size)
         if zoom_on:
             checked, max_tiles, max_free = self_test_tiles(PIL, entries, settings, palette, screen)
-            info("Zoom-Selbsttest bestanden: {} Ausschnitte pixelgenau geprueft, max. {} Kacheln\n"
-                 "gleichzeitig (Tasten) bzw. {} Kacheln (Ziehen mit dem Finger).".format(
+            info("Zoom self-test passed: {} views checked pixel by pixel, max. {} tiles\n"
+                 "at once (buttons) and {} tiles (dragging).".format(
                      checked, max_tiles, max_free))
         write_previews(PIL, entries, screen)
         n_res = len(entries) + sum(len(z["tiles"]) for e in entries for z in e["zooms"])
-        info("Ressourcen erzeugt: resources\\photos\\ ({} Bilder, {} Bilddateien)".format(
+        info("Resources created: resources\\photos\\ ({} pictures, {} image files)".format(
             len(entries), n_res))
-        info("Vorschau erzeugt:   vorschau\\00_uebersicht.png" +
+        info("Preview created:   vorschau\\00_uebersicht.png" +
              (", vorschau\\00_zoom_uebersicht.png" if zoom_on else ""))
 
         if args.nur_bilder:
-            step(6, total, "Fertig (nur Bilder, ohne Kompilieren)")
+            step(6, total, "Done (pictures only, not compiled)")
             return 0
 
-        step(6, total, "Developer Key pruefen")
+        step(6, total, "Checking developer key")
         key, created = ensure_developer_key(settings)
-        info(("Neuer Developer Key erzeugt: {}" if created else "Developer Key: {}").format(key))
+        info(("New developer key created: {}" if created else "Developer key: {}").format(key))
 
-        step(7, total, "App kompilieren (mit vielen Zoomkacheln kann das mehrere Minuten dauern)")
+        step(7, total, "Compiling the app (with many zoom tiles this can take several minutes)")
         compile_app(monkeyc, key)
         size = PRG_FILE.stat().st_size
 
-        step(8, total, "Groesse der App pruefen")
-        info("PhotoGallery.prg: {} (Sicherheitswert: {} KB)".format(kb(size), settings["max_app_kb"]))
+        step(8, total, "Checking app size")
+        info("PhotoGallery.prg: {} (safety limit: {} KB)".format(kb(size), settings["max_app_kb"]))
         if size <= settings["max_app_kb"] * 1024:
             break
         if zoom_on:
             PRG_FILE.unlink()
-            raise BuildError(too_big_message(size, settings))
+            raise BuildError(too_big_message(size, settings), "too_big",
+                             size=kb(size), limit=settings["max_app_kb"])
         if round_no >= MAX_SHRINK_ROUNDS or factor <= MIN_SCALE_FACTOR:
             PRG_FILE.unlink()
             raise BuildError(
-                "Die App ist mit {} groesser als der Sicherheitswert von {} KB,\n"
-                "obwohl die Bilder bereits verkleinert wurden.\n"
-                "Loesung: weniger Bilder verwenden, 'anpassung = kreis' einstellen oder\n"
-                "'max_app_kb' in einstellungen.ini erhoehen.".format(kb(size), settings["max_app_kb"]))
+                "The app is {} and larger than the safety limit of {} KB,\n"
+                "even though the pictures were already scaled down.\n"
+                "Fix: use fewer pictures, set 'anpassung = kreis' or raise 'max_app_kb'."
+                .format(kb(size), settings["max_app_kb"]), "too_big",
+                size=kb(size), limit=settings["max_app_kb"])
         new_factor = max(MIN_SCALE_FACTOR,
                          factor * min(0.9, math.sqrt(settings["max_app_kb"] * 1024.0 / size) * 0.95))
-        warn("App zu gross - Bilder werden verkleinert und die App neu kompiliert.")
+        warn("App too large - scaling the pictures down and compiling again.")
         factor = new_factor
 
-    headline("FERTIG - die App wurde erfolgreich erstellt")
-    info("Datei:   {}".format(PRG_FILE))
-    info("Geraet:  {}".format(DEVICE_NAME))
-    info("Groesse: {}   Bilder: {}".format(kb(PRG_FILE.stat().st_size), len(entries)))
+    headline("DONE - the app was built successfully")
+    info("File:    {}".format(PRG_FILE))
+    info("Device:  {}".format(DEVICE_NAME))
+    info("Size:    {}   Pictures: {}".format(kb(PRG_FILE.stat().st_size), len(entries)))
     info("")
-    info("Naechster Schritt: Uhr per USB anschliessen und INSTALL_APP.bat starten.")
+    info("Next step: connect the watch via USB and start INSTALL_APP.bat (or use the Foto-Uploader).")
     return 0
 
 
@@ -1300,18 +1301,19 @@ def run(argv=None):
     try:
         code = main(argv)
     except BuildError as e:
-        headline("FEHLER")
+        headline("ERROR")
         for line in str(e).splitlines():
             say("  " + line)
+        say("@@error " + json.dumps({"key": e.key or "generic", "kw": e.kw}))
         code = 1
     except KeyboardInterrupt:
-        say("\nAbgebrochen.")
+        say("\nCancelled.")
         code = 1
     except Exception as e:
         import traceback
-        headline("UNERWARTETER FEHLER")
+        headline("UNEXPECTED ERROR")
         say("  " + "{}: {}".format(type(e).__name__, e))
-        say("  Technische Details:")
+        say("  Technical details:")
         for line in traceback.format_exc().splitlines():
             say("    " + line)
         code = 1

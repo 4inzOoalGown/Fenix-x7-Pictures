@@ -69,7 +69,7 @@ jobs:
           Get-ChildItem source\*.mc | Where-Object Name -ne "PhotoData.mc" | Copy-Item -Destination stage\source\
           Copy-Item -Recurse resources\drawables, resources\strings stage\resources\
           Copy-Item manifest.xml, monkey.jungle, einstellungen.ini, LICENSE, README_DE.txt stage\
-          Copy-Item -Recurse beispielbilder stage\
+          Copy-Item -Recurse samples stage\
           Move-Item jre stage\jre
           New-Item -ItemType Directory stage\photos | Out-Null
 
@@ -93,7 +93,7 @@ jobs:
 
       - name: Test - Bilder verarbeiten
         run: |
-          Copy-Item beispielbilder\* stage\photos\
+          Copy-Item samples\* stage\photos\
           $p = Start-Process stage\Foto-Uploader.exe -ArgumentList "--build","--nur-bilder" -Wait -PassThru -NoNewWindow -RedirectStandardOutput build.txt
           Get-Content build.txt
           if ($p.ExitCode -ne 0) { exit 1 }

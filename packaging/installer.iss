@@ -1,4 +1,4 @@
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 
@@ -22,12 +22,34 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 LicenseFile=..\LICENSE
+ShowLanguageDialog=auto
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+
+[CustomMessages]
+en.DesktopIcon=Create a desktop shortcut
+de.DesktopIcon=Symbol auf dem Desktop anlegen
+es.DesktopIcon=Crear un acceso directo en el escritorio
+fr.DesktopIcon=Créer un raccourci sur le bureau
+en.ExtraIcons=Additional shortcuts:
+de.ExtraIcons=Zusätzliche Symbole:
+es.ExtraIcons=Accesos directos adicionales:
+fr.ExtraIcons=Raccourcis supplémentaires :
+en.StartNow=Start Foto-Uploader now
+de.StartNow=Foto-Uploader jetzt starten
+es.StartNow=Iniciar Foto-Uploader ahora
+fr.StartNow=Lancer Foto-Uploader maintenant
+en.Uninstall=Uninstall Foto-Uploader
+de.Uninstall=Foto-Uploader deinstallieren
+es.Uninstall=Desinstalar Foto-Uploader
+fr.Uninstall=Désinstaller Foto-Uploader
 
 [Tasks]
-Name: "desktopicon"; Description: "Symbol auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Symbole:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:ExtraIcons}"
 
 [Files]
 Source: "..\stage\*"; DestDir: "{app}"; Excludes: "einstellungen.ini"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -35,11 +57,11 @@ Source: "..\stage\einstellungen.ini"; DestDir: "{app}"; Flags: onlyifdoesntexist
 
 [Icons]
 Name: "{group}\Foto-Uploader"; Filename: "{app}\Foto-Uploader.exe"
-Name: "{group}\Foto-Uploader deinstallieren"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:Uninstall}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Foto-Uploader"; Filename: "{app}\Foto-Uploader.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Foto-Uploader.exe"; Description: "Foto-Uploader jetzt starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Foto-Uploader.exe"; Description: "{cm:StartNow}"; Flags: nowait postinstall skipifsilent
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"

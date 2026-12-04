@@ -1,17 +1,17 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Photo Gallery - Auf die Uhr kopieren
+title Photo Gallery - copy to the watch
 
 echo.
 echo  ==============================================================
-echo   Photo Gallery - Installation auf der Garmin Fenix 7X
+echo   Photo Gallery - install on the Garmin Fenix 7 / 7X
 echo  ==============================================================
 echo.
 
 if not exist "%~dp0bin\PhotoGallery.prg" (
-    echo  FEHLER: Die App-Datei bin\PhotoGallery.prg fehlt.
-    echo  Bitte zuerst BUILD_APP.bat starten und warten, bis "FERTIG" erscheint.
+    echo  ERROR: the app file bin\PhotoGallery.prg is missing.
+    echo  Please start BUILD_APP.bat first and wait for "DONE".
     echo.
     pause
     exit /b 1
@@ -27,15 +27,14 @@ pause
 exit /b %RC%
 
 :manual
-echo  PowerShell ist nicht verfuegbar - bitte manuell installieren:
+echo  PowerShell is not available - please install manually:
 echo.
-echo   1. Uhr mit dem USB-Kabel an den PC anschliessen.
-echo   2. Datei-Explorer oeffnen und links "Dieser PC" anklicken.
-echo   3. Die Uhr ("fenix 7X") oeffnen, dann "Primary" bzw. "Interner Speicher".
-echo   4. Den Ordner GARMIN und darin den Ordner Apps oeffnen.
-echo   5. Die Datei bin\PhotoGallery.prg aus diesem Projektordner
-echo      in den Ordner GARMIN\Apps kopieren.
-echo   6. Warten, bis der Kopiervorgang fertig ist, dann das Kabel trennen.
+echo   1. Connect the watch to the PC with the USB cable.
+echo   2. Open File Explorer and click "This PC" on the left.
+echo   3. Open the watch ("fenix 7X"), then "Primary" or "Internal Storage".
+echo   4. Open the folder GARMIN and inside it the folder Apps.
+echo   5. Copy bin\PhotoGallery.prg from this project folder into GARMIN\Apps.
+echo   6. Wait until copying has finished, then unplug the cable.
 echo.
 pause
 exit /b 1

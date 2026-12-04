@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -174,34 +174,36 @@
 <header class="top">
   <div>
     <h1>Foto-Uploader</h1>
-    <div class="sub">Photo Gallery für <span id="modelName">Garmin Fenix 7X</span></div>
+    <div class="sub">Photo Gallery · <span id="modelName">Garmin Fenix 7X</span></div>
   </div>
   <div class="spacer"></div>
-  <span id="watchPill" class="pill"><span class="dot"></span><span id="watchText">Suche Uhr …</span></span>
-  <button class="link small" id="watchRefresh" title="Jetzt neu suchen">neu suchen</button>
+  <span id="watchPill" class="pill"><span class="dot"></span><span id="watchText" data-i18n="searching"></span></span>
+  <button class="link small" id="watchRefresh" data-i18n="refresh" data-i18n-title="refresh_title"></button>
+  <select id="langSel" aria-label="Language" style="width:auto">
+    <option value="en">English</option><option value="de">Deutsch</option>
+    <option value="es">Español</option><option value="fr">Français</option>
+  </select>
 </header>
 
 <main>
   <div id="setup" class="card hidden">
-    <h2>Einmalige Einrichtung: Garmin-Werkzeug installieren</h2>
-    <p class="muted small" style="margin:0 0 12px">Um die App für deine Uhr zu bauen, braucht der Foto-Uploader das kostenlose
-      Connect IQ SDK von Garmin. Garmin erlaubt nicht, es mitzuliefern – du lädst es einmal selbst herunter (ca. 10 Minuten).
-      Dieses Fenster erkennt automatisch, wenn alles fertig ist.</p>
+    <h2 data-i18n="setup_title"></h2>
+    <p class="muted small" style="margin:0 0 12px" data-i18n="setup_intro"></p>
     <ol class="wizard" id="wizard">
-      <li id="w1"><b>SDK Manager herunterladen und installieren.</b>
-        <div class="muted small">Auf der Garmin-Seite den „SDK Manager“ für Windows herunterladen, die Datei öffnen und installieren.</div>
-        <button id="openSdk" style="margin-top:6px">Garmin-Downloadseite öffnen</button></li>
-      <li id="w2"><b>SDK Manager starten und anmelden.</b>
-        <div class="muted small">Mit deinem Garmin-Konto – dasselbe wie in der Garmin-Connect-App. Die Lizenz bestätigen.</div></li>
-      <li id="w3"><b>SDK herunterladen.</b>
-        <div class="muted small">Im Bereich „SDK“ bei der neuesten Version auf „Download“ klicken und danach „Use as Current SDK“ wählen.</div></li>
-      <li id="w4"><b>Uhrmodell herunterladen.</b>
-        <div class="muted small">Im Bereich „Devices“ nach <b id="wDev">fenix 7X</b> suchen und genau dieses Modell herunterladen.</div></li>
+      <li id="w1"><b data-i18n="w1_t"></b>
+        <div class="muted small" data-i18n="w1_d"></div>
+        <button id="openSdk" style="margin-top:6px" data-i18n="w1_btn"></button></li>
+      <li id="w2"><b data-i18n="w2_t"></b>
+        <div class="muted small" data-i18n="w2_d"></div></li>
+      <li id="w3"><b data-i18n="w3_t"></b>
+        <div class="muted small" data-i18n="w3_d"></div></li>
+      <li id="w4"><b data-i18n="w4_t"></b>
+        <div class="muted small" data-i18n-html="w4_d"></div></li>
     </ol>
     <ul class="checklist" id="checklist" style="margin-top:12px"></ul>
     <div class="row" style="margin-top:10px">
-      <button id="recheck">Jetzt prüfen</button>
-      <span class="muted small" id="wizardHint">Wird alle paar Sekunden automatisch geprüft.</span>
+      <button id="recheck" data-i18n="recheck"></button>
+      <span class="muted small" data-i18n="recheck_hint"></span>
     </div>
   </div>
 
@@ -209,71 +211,71 @@
 
   <section class="card">
     <div class="row">
-      <h2 style="margin:0">Bilder <span class="muted" id="count"></span></h2>
+      <h2 style="margin:0"><span data-i18n="photos_title"></span> <span class="muted" id="count"></span></h2>
       <div class="spacer"></div>
-      <div class="seg" id="viewSeg"><button data-v="uhr" class="on">Uhr-Ansicht</button><button data-v="orig">Original</button></div>
-      <button class="link small" id="openPhotos">Ordner öffnen</button>
-      <button class="danger small" id="clearAll">Alle entfernen</button>
+      <div class="seg" id="viewSeg"><button data-v="uhr" class="on" data-i18n="view_watch"></button><button data-v="orig" data-i18n="view_orig"></button></div>
+      <button class="link small" id="openPhotos" data-i18n="open_folder"></button>
+      <button class="danger small" id="clearAll" data-i18n="clear_all"></button>
     </div>
     <div id="drop" style="margin-top:12px" tabindex="0">
-      <div class="big">Bilder hierher ziehen</div>
-      <div class="muted small">oder klicken zum Auswählen · JPG, PNG, WEBP, HEIC</div>
+      <div class="big" data-i18n="drop_big"></div>
+      <div class="muted small" data-i18n="drop_small"></div>
       <input type="file" id="file" accept="image/*,.heic,.heif" multiple hidden>
     </div>
     <div id="overMax" class="banner warn hidden" style="margin-top:12px"></div>
     <div id="empty" class="empty hidden">
-      Noch keine Bilder ausgewählt.
-      <div style="margin-top:10px"><button id="samples">Beispielbilder laden</button></div>
+      <span data-i18n="empty"></span>
+      <div style="margin-top:10px"><button id="samples" data-i18n="samples"></button></div>
     </div>
     <div class="grid" id="grid"></div>
-    <p class="muted small" id="hint" style="margin:12px 0 0">Bild anklicken zum Zuschneiden · Reihenfolge ändern: Bild mit der Maus verschieben.</p>
+    <p class="muted small" id="hint" style="margin:12px 0 0" data-i18n="hint_grid"></p>
   </section>
 
   <section class="card">
     <details id="settingsBox">
-      <summary>Einstellungen</summary>
+      <summary data-i18n="settings"></summary>
       <div class="settings" style="margin-top:14px">
-        <label class="f">Uhrmodell
+        <label class="f"><span data-i18n="s_model"></span>
           <select data-k="geraet">
             <option value="fenix7x">Fenix 7X / 7X Solar (280 px)</option>
             <option value="fenix7">Fenix 7 / 7 Solar (260 px)</option>
           </select>
         </label>
-        <label class="f">Zoom auf der Uhr
+        <label class="f"><span data-i18n="s_zoom"></span>
           <select data-k="zoomPreset">
-            <option value="4">bis 4× (schärfste Details, größte App)</option>
-            <option value="3">bis 3×</option>
-            <option value="2">bis 2× (schneller)</option>
-            <option value="off">kein Zoom (am schnellsten, sehr kleine App)</option>
-            <option value="custom" disabled>eigene Stufen (aus einstellungen.ini)</option>
+            <option value="4" data-i18n="z4"></option>
+            <option value="3" data-i18n="z3"></option>
+            <option value="2" data-i18n="z2"></option>
+            <option value="off" data-i18n="zoff"></option>
+            <option value="custom" disabled data-i18n="zcustom"></option>
           </select>
         </label>
-        <label class="f">Bildgröße auf dem runden Display
+        <label class="f"><span data-i18n="s_fit"></span>
           <select data-k="anpassung">
-            <option value="kreis">ganzes Bild sichtbar</option>
-            <option value="mittel">größer, Ecken leicht abgeschnitten</option>
-            <option value="voll">maximal groß, Ecken abgeschnitten</option>
+            <option value="kreis" data-i18n="fit_kreis"></option>
+            <option value="mittel" data-i18n="fit_mittel"></option>
+            <option value="voll" data-i18n="fit_voll"></option>
           </select>
         </label>
-        <label class="f">Höchstzahl Bilder
+        <label class="f"><span data-i18n="s_max"></span>
           <input type="number" data-k="max_bilder" min="1" max="99">
         </label>
-        <label class="f">Diashow: Sekunden pro Bild
+        <label class="f"><span data-i18n="s_slide"></span>
           <input type="number" data-k="diashow_sekunden" min="2" max="600">
         </label>
-        <label class="f">Bildname beim Start anzeigen
-          <select data-k="info_beim_start"><option value="nein">nein</option><option value="ja">ja</option></select>
+        <label class="f"><span data-i18n="s_info"></span>
+          <select data-k="info_beim_start"><option value="nein" data-i18n="no"></option><option value="ja" data-i18n="yes"></option></select>
         </label>
       </div>
-      <p class="muted small" style="margin:12px 0 0">Wird sofort gespeichert. Weitere Optionen (Farben, Schärfen …) stehen in einstellungen.ini.</p>
+      <p class="muted small" style="margin:12px 0 0" data-i18n="s_note"></p>
     </details>
   </section>
 
   <section class="card">
     <div class="action">
-      <button class="primary" id="go">Auf die Uhr laden</button>
-      <button id="buildOnly">Nur App erstellen</button>
-      <button id="cancel" class="danger hidden">Abbrechen</button>
+      <button class="primary" id="go" data-i18n="go"></button>
+      <button id="buildOnly" data-i18n="build_only"></button>
+      <button id="cancel" class="danger hidden" data-i18n="cancel"></button>
       <span class="muted small" id="goHint"></span>
     </div>
     <div id="jobBox" class="hidden" style="margin-top:16px">
@@ -281,7 +283,7 @@
       <div class="progress" id="bar"><div></div></div>
       <div id="jobMsg" style="margin-top:12px"></div>
       <details style="margin-top:10px" id="logBox">
-        <summary class="small">Details anzeigen</summary>
+        <summary class="small" data-i18n="details"></summary>
         <pre id="log"></pre>
       </details>
     </div>
@@ -291,12 +293,12 @@
 <div id="editor" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edTitle">
   <div class="dialog">
     <header>
-      <h3 id="edTitle">Bild zuschneiden</h3>
+      <h3 id="edTitle"></h3>
       <div class="spacer"></div>
-      <button class="link" id="edPrev" title="Vorheriges Bild">◀</button>
+      <button class="link" id="edPrev" data-i18n-title="prev">◀</button>
       <span class="muted small" id="edPos"></span>
-      <button class="link" id="edNext" title="Nächstes Bild">▶</button>
-      <button class="link" id="edClose" title="Schließen" style="font-size:20px">×</button>
+      <button class="link" id="edNext" data-i18n-title="next">▶</button>
+      <button class="link" id="edClose" data-i18n-title="close" style="font-size:20px">×</button>
     </header>
     <div class="ed-body">
       <div class="stage-wrap">
@@ -310,38 +312,240 @@
       </div>
       <div class="ed-side">
         <div>
-          <div class="watch" id="edWatchBox"><img id="edWatch" alt="Vorschau auf der Uhr"></div>
-          <div class="cap muted small" id="edCap">So sieht es auf der Uhr aus</div>
+          <div class="watch" id="edWatchBox"><img id="edWatch" alt="" data-i18n-alt="ed_alt"></div>
+          <div class="cap muted small" id="edCap"></div>
         </div>
-        <label class="f">Seitenverhältnis
+        <label class="f"><span data-i18n="ed_aspect"></span>
           <select id="edAspect">
-            <option value="1">Quadrat (passt am besten zur runden Uhr)</option>
-            <option value="orig">wie das Original</option>
-            <option value="free">frei</option>
+            <option value="1" data-i18n="asp_1"></option>
+            <option value="orig" data-i18n="asp_orig"></option>
+            <option value="free" data-i18n="asp_free"></option>
           </select>
         </label>
-        <label class="f">Bildgröße auf dem runden Display <span>(gilt für alle Bilder)</span>
+        <label class="f"><span><span data-i18n="s_fit"></span> <span data-i18n="ed_fit_all"></span></span>
           <select id="edFit">
-            <option value="kreis">ganzes Bild sichtbar</option>
-            <option value="mittel">größer, Ecken leicht abgeschnitten</option>
-            <option value="voll">maximal groß, Ecken abgeschnitten</option>
+            <option value="kreis" data-i18n="fit_kreis"></option>
+            <option value="mittel" data-i18n="fit_mittel"></option>
+            <option value="voll" data-i18n="fit_voll"></option>
           </select>
         </label>
-        <div class="muted small">Rahmen verschieben, an den Ecken ziehen oder mit dem Mausrad vergrößern/verkleinern. Der gelbe Kreis zeigt, was auf der runden Uhr sichtbar ist.</div>
-        <div class="banner warn small hidden" id="edTip">Tipp: Bei „maximal groß“ füllt ein quadratischer Ausschnitt die ganze Uhr.</div>
+        <div class="muted small" data-i18n="ed_help"></div>
+        <div class="banner warn small hidden" id="edTip" data-i18n="ed_tip"></div>
       </div>
     </div>
     <footer>
-      <button id="edReset">Ganzes Bild</button>
+      <button id="edReset" data-i18n="ed_reset"></button>
       <div class="spacer"></div>
-      <button id="edCancel">Abbrechen</button>
-      <button class="primary sm" id="edSave">Übernehmen</button>
+      <button id="edCancel" data-i18n="cancel"></button>
+      <button class="primary sm" id="edSave" data-i18n="ed_save"></button>
     </footer>
   </div>
 </div>
 
 <script>
 "use strict";
+const I18N = {
+  en: {
+    searching: "Looking for the watch …", refresh: "search again", refresh_title: "Search now",
+    setup_title: "One-time setup: install the Garmin tool",
+    setup_intro: "To build the app for your watch, the Foto-Uploader needs Garmin's free Connect IQ SDK. Garmin does not allow it to be included – you download it yourself once (about 10 minutes). This window notices automatically when everything is ready.",
+    w1_t: "Download and install the SDK Manager.", w1_d: "On the Garmin page, download the “SDK Manager” for Windows, open the file and install it.", w1_btn: "Open Garmin download page",
+    w2_t: "Start the SDK Manager and sign in.", w2_d: "With your Garmin account – the same as in the Garmin Connect app. Accept the license.",
+    w3_t: "Download the SDK.", w3_d: "In “SDK”, click “Download” for the latest version, then choose “Use as Current SDK”.",
+    w4_t: "Download the watch model.", w4_d: "In “Devices”, search for <b>{device}</b> and download exactly this model.",
+    recheck: "Check now", recheck_hint: "Checked automatically every few seconds.",
+    photos_title: "Pictures", view_watch: "Watch view", view_orig: "Original", open_folder: "Open folder", clear_all: "Remove all",
+    drop_big: "Drag pictures here", drop_small: "or click to choose · JPG, PNG, WEBP, HEIC",
+    empty: "No pictures selected yet.", samples: "Load sample pictures",
+    hint_grid: "Click a picture to crop it · Change the order: drag a picture with the mouse.",
+    settings: "Settings", s_model: "Watch model", s_zoom: "Zoom on the watch",
+    z4: "up to 4× (sharpest details, largest app)", z3: "up to 3×", z2: "up to 2× (faster)", zoff: "no zoom (fastest, very small app)", zcustom: "custom levels (from einstellungen.ini)",
+    s_fit: "Picture size on the round display", fit_kreis: "whole picture visible", fit_mittel: "larger, corners slightly cut off", fit_voll: "as large as possible, corners cut off",
+    s_max: "Maximum number of pictures", s_slide: "Slideshow: seconds per picture", s_info: "Show picture name at start", no: "no", yes: "yes",
+    s_note: "Saved immediately. More options (colors, sharpening …) are in einstellungen.ini.",
+    go: "Send to watch", build_only: "Build app only", cancel: "Cancel", details: "Show details",
+    prev: "Previous picture", next: "Next picture", close: "Close", ed_alt: "Preview on the watch",
+    ed_cap: "This is how it looks on the watch ({px} × {px} pixels, 64 colors)", ed_aspect: "Aspect ratio",
+    asp_1: "Square (best for the round watch)", asp_orig: "like the original", asp_free: "free", ed_fit_all: "(applies to all pictures)",
+    ed_help: "Move the frame, drag the corners or use the mouse wheel. The yellow circle shows what is visible on the round watch.",
+    ed_tip: "Tip: with “as large as possible” a square crop fills the whole watch.", ed_reset: "Whole picture", ed_save: "Apply",
+    move_fwd: "move forward", move_back: "move back", cropped: "cropped", crop: "Crop", remove: "Remove",
+    small_title: "For a sharp 4× zoom the picture (or crop) should be at least about 1200 pixels.", small: "small", adding: "adding …",
+    count: "({n} of max. {max})", over_title: "{n} picture(s) too many",
+    over_text: "Only the first {max} go onto the watch (the faded ones at the end do not). Remove pictures or raise the maximum under “Settings” – more pictures make the app larger.",
+    confirm_clear: "Remove all pictures from the list?\n(Your originals elsewhere are of course kept.)",
+    samples_added: "{n} sample pictures added", no_images: "No pictures found – please use JPG, PNG, WEBP or HEIC.", saved: "Saved",
+    setup_done: "Setup complete – you can now send pictures to the watch.",
+    connected: "Connected: {name}", multi: "{n} Garmin devices – please connect only one", not_connected: "Watch not connected – connect it via USB",
+    mm_title: "Different watch model detected", mm_text: "Connected is “{name}”, but {model} is selected.", mm_btn: "Switch to {model}", model_switched: "Watch model switched",
+    unsupported_title: "This model is not supported", unsupported_text: "“{name}” – the app is made for Fenix 7 and Fenix 7X only (not 7S / 7 Pro).",
+    ph_build: "Build app", ph_wait: "Connect watch", ph_install: "Copy to watch", unchanged: "App unchanged ✓",
+    building: "Building the app", step_of: "(step {s} of {n} · {time})", compile_note: "Compiling with zoom can take a few minutes.",
+    wait_title: "The app is ready – now connect the watch via USB.", wait_text: "As soon as it is detected, it continues automatically. Please close Garmin Express.",
+    installing: "Copying to the watch …", no_unplug: "Please do not unplug the cable.",
+    done_install: "Now unplug the cable. The watch installs the app automatically (a few seconds). Then press START and open “Photo Gallery”.",
+    done_build: "To transfer it, connect the watch and click “Send to watch”.",
+    failed: "That did not work", cancelled: "Cancelled.", starting: "Starting …",
+    hint_add: "Add pictures first.", hint_setup: "Finish the setup above first.", hint_nowatch: "Watch not connected yet – you can start anyway, copying will wait for the watch.",
+    reconnected: "Connected again", offline: "No connection to the Foto-Uploader – is the program still running?"
+  },
+  de: {
+    searching: "Suche Uhr …", refresh: "neu suchen", refresh_title: "Jetzt neu suchen",
+    setup_title: "Einmalige Einrichtung: Garmin-Werkzeug installieren",
+    setup_intro: "Um die App für deine Uhr zu bauen, braucht der Foto-Uploader das kostenlose Connect IQ SDK von Garmin. Garmin erlaubt nicht, es mitzuliefern – du lädst es einmal selbst herunter (ca. 10 Minuten). Dieses Fenster erkennt automatisch, wenn alles fertig ist.",
+    w1_t: "SDK Manager herunterladen und installieren.", w1_d: "Auf der Garmin-Seite den „SDK Manager“ für Windows herunterladen, die Datei öffnen und installieren.", w1_btn: "Garmin-Downloadseite öffnen",
+    w2_t: "SDK Manager starten und anmelden.", w2_d: "Mit deinem Garmin-Konto – dasselbe wie in der Garmin-Connect-App. Die Lizenz bestätigen.",
+    w3_t: "SDK herunterladen.", w3_d: "Im Bereich „SDK“ bei der neuesten Version auf „Download“ klicken und danach „Use as Current SDK“ wählen.",
+    w4_t: "Uhrmodell herunterladen.", w4_d: "Im Bereich „Devices“ nach <b>{device}</b> suchen und genau dieses Modell herunterladen.",
+    recheck: "Jetzt prüfen", recheck_hint: "Wird alle paar Sekunden automatisch geprüft.",
+    photos_title: "Bilder", view_watch: "Uhr-Ansicht", view_orig: "Original", open_folder: "Ordner öffnen", clear_all: "Alle entfernen",
+    drop_big: "Bilder hierher ziehen", drop_small: "oder klicken zum Auswählen · JPG, PNG, WEBP, HEIC",
+    empty: "Noch keine Bilder ausgewählt.", samples: "Beispielbilder laden",
+    hint_grid: "Bild anklicken zum Zuschneiden · Reihenfolge ändern: Bild mit der Maus verschieben.",
+    settings: "Einstellungen", s_model: "Uhrmodell", s_zoom: "Zoom auf der Uhr",
+    z4: "bis 4× (schärfste Details, größte App)", z3: "bis 3×", z2: "bis 2× (schneller)", zoff: "kein Zoom (am schnellsten, sehr kleine App)", zcustom: "eigene Stufen (aus einstellungen.ini)",
+    s_fit: "Bildgröße auf dem runden Display", fit_kreis: "ganzes Bild sichtbar", fit_mittel: "größer, Ecken leicht abgeschnitten", fit_voll: "maximal groß, Ecken abgeschnitten",
+    s_max: "Höchstzahl Bilder", s_slide: "Diashow: Sekunden pro Bild", s_info: "Bildname beim Start anzeigen", no: "nein", yes: "ja",
+    s_note: "Wird sofort gespeichert. Weitere Optionen (Farben, Schärfen …) stehen in einstellungen.ini.",
+    go: "Auf die Uhr laden", build_only: "Nur App erstellen", cancel: "Abbrechen", details: "Details anzeigen",
+    prev: "Vorheriges Bild", next: "Nächstes Bild", close: "Schließen", ed_alt: "Vorschau auf der Uhr",
+    ed_cap: "So sieht es auf der Uhr aus ({px} × {px} Pixel, 64 Farben)", ed_aspect: "Seitenverhältnis",
+    asp_1: "Quadrat (passt am besten zur runden Uhr)", asp_orig: "wie das Original", asp_free: "frei", ed_fit_all: "(gilt für alle Bilder)",
+    ed_help: "Rahmen verschieben, an den Ecken ziehen oder mit dem Mausrad vergrößern/verkleinern. Der gelbe Kreis zeigt, was auf der runden Uhr sichtbar ist.",
+    ed_tip: "Tipp: Bei „maximal groß“ füllt ein quadratischer Ausschnitt die ganze Uhr.", ed_reset: "Ganzes Bild", ed_save: "Übernehmen",
+    move_fwd: "nach vorne", move_back: "nach hinten", cropped: "zugeschnitten", crop: "Zuschneiden", remove: "Entfernen",
+    small_title: "Für scharfen 4×-Zoom sollte das Bild (bzw. der Ausschnitt) mindestens ca. 1200 Pixel groß sein.", small: "klein", adding: "wird hinzugefügt …",
+    count: "({n} von höchstens {max})", over_title: "{n} Bild(er) zu viel",
+    over_text: "Es kommen nur die ersten {max} auf die Uhr (die blassen am Ende nicht). Bilder entfernen oder unter „Einstellungen“ die Höchstzahl erhöhen – mehr Bilder machen die App größer.",
+    confirm_clear: "Alle Bilder aus der Liste entfernen?\n(Deine Originale an anderen Orten bleiben natürlich erhalten.)",
+    samples_added: "{n} Beispielbilder hinzugefügt", no_images: "Keine Bilder gefunden – bitte JPG, PNG, WEBP oder HEIC verwenden.", saved: "Gespeichert",
+    setup_done: "Einrichtung abgeschlossen – du kannst jetzt Bilder auf die Uhr laden.",
+    connected: "Verbunden: {name}", multi: "{n} Garmin-Geräte – bitte nur eins anschließen", not_connected: "Uhr nicht verbunden – per USB anstecken",
+    mm_title: "Anderes Uhrmodell erkannt", mm_text: "Angeschlossen ist „{name}“, eingestellt ist aber {model}.", mm_btn: "Auf {model} umstellen", model_switched: "Uhrmodell umgestellt",
+    unsupported_title: "Dieses Modell wird nicht unterstützt", unsupported_text: "„{name}“ – die App ist nur für Fenix 7 und Fenix 7X (nicht 7S / 7 Pro) gebaut.",
+    ph_build: "App erstellen", ph_wait: "Uhr anstecken", ph_install: "Auf die Uhr kopieren", unchanged: "App unverändert ✓",
+    building: "App wird erstellt", step_of: "(Schritt {s} von {n} · {time})", compile_note: "Das Kompilieren mit Zoom kann ein paar Minuten dauern.",
+    wait_title: "Die App ist fertig – jetzt die Uhr per USB anstecken.", wait_text: "Sobald sie erkannt wird, geht es automatisch weiter. Garmin Express bitte schließen.",
+    installing: "Kopiere auf die Uhr …", no_unplug: "Bitte das Kabel nicht trennen.",
+    done_install: "Jetzt das Kabel trennen. Die Uhr installiert die App dabei automatisch (ein paar Sekunden). Dann START drücken und „Photo Gallery“ öffnen.",
+    done_build: "Zum Übertragen die Uhr anstecken und „Auf die Uhr laden“ klicken.",
+    failed: "Das hat nicht geklappt", cancelled: "Abgebrochen.", starting: "Starte …",
+    hint_add: "Zuerst Bilder hinzufügen.", hint_setup: "Erst die Einrichtung oben abschließen.", hint_nowatch: "Uhr noch nicht angesteckt – du kannst trotzdem starten, das Kopieren wartet dann auf die Uhr.",
+    reconnected: "Wieder verbunden", offline: "Keine Verbindung zum Foto-Uploader – läuft das Programm noch?"
+  },
+  es: {
+    searching: "Buscando el reloj …", refresh: "buscar de nuevo", refresh_title: "Buscar ahora",
+    setup_title: "Configuración inicial: instalar la herramienta de Garmin",
+    setup_intro: "Para crear la app para tu reloj, el Foto-Uploader necesita el Connect IQ SDK gratuito de Garmin. Garmin no permite incluirlo: lo descargas tú una vez (unos 10 minutos). Esta ventana detecta automáticamente cuando todo está listo.",
+    w1_t: "Descarga e instala el SDK Manager.", w1_d: "En la página de Garmin, descarga el «SDK Manager» para Windows, abre el archivo e instálalo.", w1_btn: "Abrir la página de descargas de Garmin",
+    w2_t: "Inicia el SDK Manager e inicia sesión.", w2_d: "Con tu cuenta de Garmin, la misma que en la app Garmin Connect. Acepta la licencia.",
+    w3_t: "Descarga el SDK.", w3_d: "En «SDK», pulsa «Download» en la versión más reciente y luego elige «Use as Current SDK».",
+    w4_t: "Descarga el modelo de reloj.", w4_d: "En «Devices», busca <b>{device}</b> y descarga exactamente ese modelo.",
+    recheck: "Comprobar ahora", recheck_hint: "Se comprueba automáticamente cada pocos segundos.",
+    photos_title: "Fotos", view_watch: "Vista del reloj", view_orig: "Original", open_folder: "Abrir carpeta", clear_all: "Quitar todas",
+    drop_big: "Arrastra las fotos aquí", drop_small: "o haz clic para elegir · JPG, PNG, WEBP, HEIC",
+    empty: "Todavía no hay fotos seleccionadas.", samples: "Cargar fotos de ejemplo",
+    hint_grid: "Haz clic en una foto para recortarla · Cambiar el orden: arrastra una foto con el ratón.",
+    settings: "Ajustes", s_model: "Modelo de reloj", s_zoom: "Zoom en el reloj",
+    z4: "hasta 4× (máximo detalle, app más grande)", z3: "hasta 3×", z2: "hasta 2× (más rápido)", zoff: "sin zoom (lo más rápido, app muy pequeña)", zcustom: "niveles propios (de einstellungen.ini)",
+    s_fit: "Tamaño de la foto en la pantalla redonda", fit_kreis: "foto completa visible", fit_mittel: "más grande, esquinas algo recortadas", fit_voll: "lo más grande posible, esquinas recortadas",
+    s_max: "Número máximo de fotos", s_slide: "Presentación: segundos por foto", s_info: "Mostrar el nombre de la foto al inicio", no: "no", yes: "sí",
+    s_note: "Se guarda al instante. Más opciones (colores, nitidez …) en einstellungen.ini.",
+    go: "Enviar al reloj", build_only: "Solo crear la app", cancel: "Cancelar", details: "Mostrar detalles",
+    prev: "Foto anterior", next: "Foto siguiente", close: "Cerrar", ed_alt: "Vista previa en el reloj",
+    ed_cap: "Así se ve en el reloj ({px} × {px} píxeles, 64 colores)", ed_aspect: "Proporción",
+    asp_1: "Cuadrado (ideal para el reloj redondo)", asp_orig: "como el original", asp_free: "libre", ed_fit_all: "(se aplica a todas las fotos)",
+    ed_help: "Mueve el marco, arrastra las esquinas o usa la rueda del ratón. El círculo amarillo muestra lo que se ve en el reloj redondo.",
+    ed_tip: "Consejo: con «lo más grande posible», un recorte cuadrado llena todo el reloj.", ed_reset: "Foto completa", ed_save: "Aplicar",
+    move_fwd: "mover adelante", move_back: "mover atrás", cropped: "recortada", crop: "Recortar", remove: "Quitar",
+    small_title: "Para un zoom 4× nítido, la foto (o el recorte) debería tener al menos unos 1200 píxeles.", small: "pequeña", adding: "añadiendo …",
+    count: "({n} de máx. {max})", over_title: "{n} foto(s) de más",
+    over_text: "Solo las primeras {max} van al reloj (las atenuadas al final no). Quita fotos o sube el máximo en «Ajustes»: más fotos hacen la app más grande.",
+    confirm_clear: "¿Quitar todas las fotos de la lista?\n(Tus originales en otros lugares se conservan, por supuesto.)",
+    samples_added: "{n} fotos de ejemplo añadidas", no_images: "No se encontraron fotos: usa JPG, PNG, WEBP o HEIC.", saved: "Guardado",
+    setup_done: "Configuración completada: ya puedes enviar fotos al reloj.",
+    connected: "Conectado: {name}", multi: "{n} dispositivos Garmin: conecta solo uno", not_connected: "Reloj no conectado: conéctalo por USB",
+    mm_title: "Se detectó otro modelo de reloj", mm_text: "Está conectado «{name}», pero está seleccionado {model}.", mm_btn: "Cambiar a {model}", model_switched: "Modelo de reloj cambiado",
+    unsupported_title: "Este modelo no es compatible", unsupported_text: "«{name}»: la app solo es para Fenix 7 y Fenix 7X (no 7S / 7 Pro).",
+    ph_build: "Crear app", ph_wait: "Conectar reloj", ph_install: "Copiar al reloj", unchanged: "App sin cambios ✓",
+    building: "Creando la app", step_of: "(paso {s} de {n} · {time})", compile_note: "Compilar con zoom puede tardar unos minutos.",
+    wait_title: "La app está lista: ahora conecta el reloj por USB.", wait_text: "En cuanto se detecte, continúa automáticamente. Cierra Garmin Express.",
+    installing: "Copiando al reloj …", no_unplug: "No desconectes el cable.",
+    done_install: "Ahora desconecta el cable. El reloj instala la app automáticamente (unos segundos). Después pulsa START y abre «Photo Gallery».",
+    done_build: "Para transferirla, conecta el reloj y pulsa «Enviar al reloj».",
+    failed: "No ha funcionado", cancelled: "Cancelado.", starting: "Iniciando …",
+    hint_add: "Primero añade fotos.", hint_setup: "Primero completa la configuración de arriba.", hint_nowatch: "Reloj aún no conectado: puedes empezar igualmente, la copia esperará al reloj.",
+    reconnected: "Conectado de nuevo", offline: "Sin conexión con el Foto-Uploader: ¿sigue abierto el programa?"
+  },
+  fr: {
+    searching: "Recherche de la montre …", refresh: "rechercher", refresh_title: "Rechercher maintenant",
+    setup_title: "Configuration initiale : installer l'outil Garmin",
+    setup_intro: "Pour créer l'app pour ta montre, le Foto-Uploader a besoin du Connect IQ SDK gratuit de Garmin. Garmin n'autorise pas sa distribution : tu le télécharges toi-même une fois (environ 10 minutes). Cette fenêtre détecte automatiquement quand tout est prêt.",
+    w1_t: "Télécharger et installer le SDK Manager.", w1_d: "Sur la page Garmin, télécharge le « SDK Manager » pour Windows, ouvre le fichier et installe-le.", w1_btn: "Ouvrir la page de téléchargement Garmin",
+    w2_t: "Lancer le SDK Manager et se connecter.", w2_d: "Avec ton compte Garmin – le même que dans l'app Garmin Connect. Accepte la licence.",
+    w3_t: "Télécharger le SDK.", w3_d: "Dans « SDK », clique sur « Download » pour la dernière version, puis choisis « Use as Current SDK ».",
+    w4_t: "Télécharger le modèle de montre.", w4_d: "Dans « Devices », cherche <b>{device}</b> et télécharge exactement ce modèle.",
+    recheck: "Vérifier maintenant", recheck_hint: "Vérifié automatiquement toutes les quelques secondes.",
+    photos_title: "Photos", view_watch: "Vue montre", view_orig: "Original", open_folder: "Ouvrir le dossier", clear_all: "Tout retirer",
+    drop_big: "Glisse les photos ici", drop_small: "ou clique pour choisir · JPG, PNG, WEBP, HEIC",
+    empty: "Aucune photo sélectionnée pour l'instant.", samples: "Charger des photos d'exemple",
+    hint_grid: "Clique sur une photo pour la recadrer · Changer l'ordre : fais glisser une photo avec la souris.",
+    settings: "Réglages", s_model: "Modèle de montre", s_zoom: "Zoom sur la montre",
+    z4: "jusqu'à 4× (détails les plus nets, app la plus grande)", z3: "jusqu'à 3×", z2: "jusqu'à 2× (plus rapide)", zoff: "pas de zoom (le plus rapide, très petite app)", zcustom: "niveaux personnalisés (einstellungen.ini)",
+    s_fit: "Taille de la photo sur l'écran rond", fit_kreis: "photo entière visible", fit_mittel: "plus grande, coins un peu coupés", fit_voll: "la plus grande possible, coins coupés",
+    s_max: "Nombre maximal de photos", s_slide: "Diaporama : secondes par photo", s_info: "Afficher le nom de la photo au démarrage", no: "non", yes: "oui",
+    s_note: "Enregistré immédiatement. D'autres options (couleurs, netteté …) se trouvent dans einstellungen.ini.",
+    go: "Envoyer sur la montre", build_only: "Créer l'app seulement", cancel: "Annuler", details: "Afficher les détails",
+    prev: "Photo précédente", next: "Photo suivante", close: "Fermer", ed_alt: "Aperçu sur la montre",
+    ed_cap: "Voici le rendu sur la montre ({px} × {px} pixels, 64 couleurs)", ed_aspect: "Format",
+    asp_1: "Carré (idéal pour la montre ronde)", asp_orig: "comme l'original", asp_free: "libre", ed_fit_all: "(s'applique à toutes les photos)",
+    ed_help: "Déplace le cadre, tire les coins ou utilise la molette de la souris. Le cercle jaune montre ce qui est visible sur la montre ronde.",
+    ed_tip: "Astuce : avec « la plus grande possible », un recadrage carré remplit toute la montre.", ed_reset: "Photo entière", ed_save: "Appliquer",
+    move_fwd: "avancer", move_back: "reculer", cropped: "recadrée", crop: "Recadrer", remove: "Retirer",
+    small_title: "Pour un zoom 4× net, la photo (ou le recadrage) devrait faire au moins environ 1200 pixels.", small: "petite", adding: "ajout …",
+    count: "({n} sur {max} max.)", over_title: "{n} photo(s) en trop",
+    over_text: "Seules les {max} premières vont sur la montre (pas celles estompées à la fin). Retire des photos ou augmente le maximum dans « Réglages » – plus de photos rendent l'app plus grande.",
+    confirm_clear: "Retirer toutes les photos de la liste ?\n(Tes originaux ailleurs sont bien sûr conservés.)",
+    samples_added: "{n} photos d'exemple ajoutées", no_images: "Aucune photo trouvée – utilise JPG, PNG, WEBP ou HEIC.", saved: "Enregistré",
+    setup_done: "Configuration terminée – tu peux maintenant envoyer des photos sur la montre.",
+    connected: "Connectée : {name}", multi: "{n} appareils Garmin – n'en branche qu'un seul", not_connected: "Montre non connectée – branche-la en USB",
+    mm_title: "Autre modèle de montre détecté", mm_text: "« {name} » est branchée, mais {model} est sélectionnée.", mm_btn: "Passer à {model}", model_switched: "Modèle de montre changé",
+    unsupported_title: "Ce modèle n'est pas pris en charge", unsupported_text: "« {name} » – l'app est uniquement prévue pour Fenix 7 et Fenix 7X (pas 7S / 7 Pro).",
+    ph_build: "Créer l'app", ph_wait: "Brancher la montre", ph_install: "Copier sur la montre", unchanged: "App inchangée ✓",
+    building: "Création de l'app", step_of: "(étape {s} sur {n} · {time})", compile_note: "La compilation avec zoom peut prendre quelques minutes.",
+    wait_title: "L'app est prête – branche maintenant la montre en USB.", wait_text: "Dès qu'elle est détectée, la suite est automatique. Ferme Garmin Express.",
+    installing: "Copie sur la montre …", no_unplug: "Ne débranche pas le câble.",
+    done_install: "Débranche maintenant le câble. La montre installe l'app automatiquement (quelques secondes). Appuie ensuite sur START et ouvre « Photo Gallery ».",
+    done_build: "Pour la transférer, branche la montre et clique sur « Envoyer sur la montre ».",
+    failed: "Ça n'a pas marché", cancelled: "Annulé.", starting: "Démarrage …",
+    hint_add: "Ajoute d'abord des photos.", hint_setup: "Termine d'abord la configuration ci-dessus.", hint_nowatch: "Montre pas encore branchée – tu peux quand même lancer, la copie attendra la montre.",
+    reconnected: "Reconnecté", offline: "Pas de connexion avec le Foto-Uploader – le programme est-il toujours ouvert ?"
+  }
+};
+const LANGS = Object.keys(I18N);
+let LANG = "en";
+function t(key, vars) {
+  let s = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key;
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split("{" + k + "}").join(v);
+  return s;
+}
+function browserLang() {
+  for (const l of (navigator.languages || [navigator.language || "en"])) {
+    const c = String(l).slice(0, 2).toLowerCase();
+    if (LANGS.includes(c)) return c;
+  }
+  return "en";
+}
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll("[data-i18n-alt]").forEach(el => { el.alt = t(el.dataset.i18nAlt); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => {
+    el.innerHTML = t(el.dataset.i18nHtml, { device: escapeHtml(window.deviceLabel || "fenix 7X") });
+  });
+  $("langSel").value = LANG;
+}
 const $ = (id) => document.getElementById(id);
 const api = async (path, opts = {}) => {
   const r = await fetch(path, opts);
@@ -394,10 +598,10 @@ function renderPhotos() {
       : `<div class="pic orig"><img alt=""></div>`;
     el.innerHTML = `${pic}
       <span class="num">${i + 1}</span>
-      <button class="del" title="Entfernen">×</button>
-      <div class="moves"><button data-m="-1" title="nach vorne">▲</button><button data-m="1" title="nach hinten">▼</button></div>
-      ${p.crop ? '<span class="badge">zugeschnitten</span>' : ""}
-      <button class="cut">✂ Zuschneiden</button>
+      <button class="del" title="${t("remove")}">×</button>
+      <div class="moves"><button data-m="-1" title="${t("move_fwd")}">▲</button><button data-m="1" title="${t("move_back")}">▼</button></div>
+      ${p.crop ? `<span class="badge">${t("cropped")}</span>` : ""}
+      <button class="cut">✂ ${t("crop")}</button>
       <div class="meta"><div class="n"></div><div class="d"></div></div>`;
     const img = el.querySelector("img");
     if (view === "uhr") {
@@ -410,7 +614,7 @@ function renderPhotos() {
     el.querySelector(".n").title = p.label;
     const d = el.querySelector(".d");
     d.textContent = (p.dims ? p.dims[0] + " × " + p.dims[1] + " · " : "") + kb(p.size);
-    if (small) { d.classList.add("warn"); d.title = "Für scharfen 4×-Zoom sollte das Bild (bzw. der Ausschnitt) mindestens ca. 1200 Pixel groß sein."; d.textContent += " · klein"; }
+    if (small) { d.classList.add("warn"); d.title = t("small_title"); d.textContent += " · " + t("small"); }
     el.querySelector(".del").onclick = (e) => { e.stopPropagation(); removePhoto(p.name); };
     el.querySelector(".cut").onclick = (e) => { e.stopPropagation(); openEditor(i); };
     el.addEventListener("click", () => openEditor(i));
@@ -421,17 +625,17 @@ function renderPhotos() {
   for (let i = 0; i < uploading; i++) {
     const el = document.createElement("div");
     el.className = "ph uploading";
-    el.innerHTML = '<div class="pic">wird hinzugefügt …</div><div class="meta"><div class="n">&nbsp;</div><div class="d">&nbsp;</div></div>';
+    el.innerHTML = '<div class="pic">' + t("adding") + '</div><div class="meta"><div class="n">&nbsp;</div><div class="d">&nbsp;</div></div>';
     grid.appendChild(el);
   }
   const n = photos.length;
-  $("count").textContent = n ? `(${Math.min(n, maxPhotos)} von höchstens ${maxPhotos})` : "";
+  $("count").textContent = n ? t("count", { n: Math.min(n, maxPhotos), max: maxPhotos }) : "";
   $("hint").classList.toggle("hidden", n === 0);
   $("empty").classList.toggle("hidden", n > 0 || uploading > 0);
   $("clearAll").disabled = n === 0;
   const over = $("overMax");
   if (n > maxPhotos) {
-    over.innerHTML = `<b>${n - maxPhotos} Bild(er) zu viel</b>Es kommen nur die ersten ${maxPhotos} auf die Uhr (die blassen am Ende nicht). Bilder entfernen oder unter „Einstellungen“ die Höchstzahl erhöhen – mehr Bilder machen die App größer.`;
+    over.innerHTML = `<b>${t("over_title", { n: n - maxPhotos })}</b>${t("over_text", { max: maxPhotos })}`;
     over.classList.remove("hidden");
   } else over.classList.add("hidden");
   updateButtons();
@@ -476,19 +680,19 @@ async function removePhoto(name) {
 }
 
 $("clearAll").onclick = async () => {
-  if (!confirm("Alle Bilder aus der Liste entfernen?\n(Deine Originale an anderen Orten bleiben natürlich erhalten.)")) return;
+  if (!confirm(t("confirm_clear"))) return;
   try { await post("/api/delete", { all: true }); } catch (e) { toast(e.message); }
   loadPhotos();
 };
 
 $("samples").onclick = async () => {
-  try { const r = await post("/api/samples"); toast(r.count + " Beispielbilder hinzugefügt"); } catch (e) { toast(e.message); }
+  try { const r = await post("/api/samples"); toast(t("samples_added", { n: r.count })); } catch (e) { toast(e.message); }
   loadPhotos();
 };
 
 async function uploadFiles(files) {
   files = Array.from(files).filter(f => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
-  if (!files.length) { toast("Keine Bilder gefunden – bitte JPG, PNG, WEBP oder HEIC verwenden."); return; }
+  if (!files.length) { toast(t("no_images")); return; }
   uploading += files.length; renderPhotos();
   const errors = [];
   for (const f of files) {
@@ -524,7 +728,7 @@ function openEditor(i) {
   $("edPrev").disabled = i === 0; $("edNext").disabled = i === photos.length - 1;
   $("edFit").value = (settings.anpassung || "kreis").trim();
   const px = SCREEN[(settings.geraet || "fenix7x").trim()] || 280;
-  $("edCap").textContent = `So sieht es auf der Uhr aus (${px} × ${px} Pixel, 64 Farben)`;
+  $("edCap").textContent = t("ed_cap", { px });
   $("editor").classList.remove("hidden");
   $("cropBox").classList.add("hidden");
   const img = $("edImg");
@@ -703,6 +907,13 @@ function zoomPreset(s) {
 }
 async function loadSettings() {
   settings = await api("/api/settings");
+  const sl = (settings.sprache || "").trim();
+  if (LANGS.includes(sl)) {
+    if (sl !== LANG) { LANG = sl; applyI18n(); }
+  } else {
+    LANG = browserLang(); applyI18n();
+    try { await post("/api/settings", { sprache: LANG }); settings.sprache = LANG; } catch (e) {}
+  }
   document.querySelectorAll("[data-k]").forEach(el => {
     const k = el.dataset.k;
     el.value = k === "zoomPreset" ? zoomPreset(settings) : (settings[k] || "").trim();
@@ -716,7 +927,7 @@ document.querySelectorAll("[data-k]").forEach(el => el.addEventListener("change"
     change = el.value === "off" ? { zoom: "nein" } :
       { zoom: "ja", zoom_stufen: { "4": "1.5, 2, 3, 4", "3": "1.5, 2, 3", "2": "1.5, 2" }[el.value] };
   } else change[k] = el.value;
-  try { await post("/api/settings", change); toast("Gespeichert", 1500); }
+  try { await post("/api/settings", change); toast(t("saved"), 1500); }
   catch (e) { toast(e.message, 8000); }
   await loadSettings(); await loadPhotos(); refreshCheck();
 }));
@@ -730,7 +941,7 @@ async function refreshCheck() {
     setupOk = c.ok;
     const by = Object.fromEntries(c.items.map(i => [i.id, i]));
     const sdk = by.sdk && by.sdk.ok, dev = by.device && by.device.ok;
-    $("wDev").textContent = c.device_label || "fenix 7X";
+    if (window.deviceLabel !== (c.device_label || "fenix 7X")) { window.deviceLabel = c.device_label || "fenix 7X"; applyI18n(); }
     $("w1").classList.toggle("done", !!sdk); $("w2").classList.toggle("done", !!sdk);
     $("w3").classList.toggle("done", !!sdk); $("w4").classList.toggle("done", !!dev);
     $("wizard").classList.toggle("hidden", !!(sdk && dev));
@@ -744,7 +955,7 @@ async function refreshCheck() {
       ul.appendChild(li);
     });
     $("setup").classList.toggle("hidden", c.ok);
-    if (c.ok && was === false) toast("Einrichtung abgeschlossen – du kannst jetzt Bilder auf die Uhr laden.", 6000);
+    if (c.ok && was === false) toast(t("setup_done"), 6000);
     if (!c.ok) checkTimer = setTimeout(refreshCheck, 4000);
   } catch (e) { checkTimer = setTimeout(refreshCheck, 6000); }
   updateButtons();
@@ -760,27 +971,27 @@ function renderWatch() {
   if (devs.length === 1) {
     const d = devs[0];
     pill.classList.add(d.mismatch || d.unsupported ? "warn" : "ok");
-    txt.textContent = "Verbunden: " + d.name;
+    txt.textContent = t("connected", { name: d.name });
   } else if (devs.length > 1) {
-    pill.classList.add("warn"); txt.textContent = devs.length + " Garmin-Geräte – bitte nur eins anschließen";
+    pill.classList.add("warn"); txt.textContent = t("multi", { n: devs.length });
   } else if (status.watch_error) {
     txt.textContent = status.watch_error;
   } else {
-    txt.textContent = status.checked ? "Uhr nicht verbunden – per USB anstecken" : "Suche Uhr …";
+    txt.textContent = status.checked ? t("not_connected") : t("searching");
   }
   const mm = $("mismatch");
   const d = devs.length === 1 ? devs[0] : null;
   if (d && d.mismatch) {
-    mm.innerHTML = `<b>Anderes Uhrmodell erkannt</b>Angeschlossen ist „${escapeHtml(d.name)}“, eingestellt ist aber ${MODEL_NAMES[status.configured]}. <button id="fixModel" style="margin-left:8px">Auf ${MODEL_NAMES[d.model]} umstellen</button>`;
+    mm.innerHTML = `<b>${t("mm_title")}</b>${t("mm_text", { name: escapeHtml(d.name), model: MODEL_NAMES[status.configured] })} <button id="fixModel" style="margin-left:8px">${t("mm_btn", { model: MODEL_NAMES[d.model] })}</button>`;
     mm.classList.remove("hidden");
-    $("fixModel").onclick = async () => { try { await post("/api/settings", { geraet: d.model }); toast("Uhrmodell umgestellt"); } catch (e) { toast(e.message); } await loadSettings(); refreshCheck(); renderPhotos(); };
+    $("fixModel").onclick = async () => { try { await post("/api/settings", { geraet: d.model }); toast(t("model_switched")); } catch (e) { toast(e.message); } await loadSettings(); refreshCheck(); renderPhotos(); };
   } else if (d && d.unsupported) {
-    mm.innerHTML = `<b>Dieses Modell wird nicht unterstützt</b>„${escapeHtml(d.name)}“ – die App ist nur für Fenix 7 und Fenix 7X (nicht 7S / 7 Pro) gebaut.`;
+    mm.innerHTML = `<b>${t("unsupported_title")}</b>${t("unsupported_text", { name: escapeHtml(d.name) })}`;
     mm.classList.remove("hidden");
   } else mm.classList.add("hidden");
 }
 
-const PHASES = [["build", "App erstellen"], ["wait_watch", "Uhr anstecken"], ["install", "Auf die Uhr kopieren"]];
+const PHASES = [["build", "ph_build"], ["wait_watch", "ph_wait"], ["install", "ph_install"]];
 function renderJob() {
   const j = status.job;
   const box = $("jobBox");
@@ -789,11 +1000,12 @@ function renderJob() {
   const order = PHASES.map(p => p[0]);
   const ended = ["done", "error", "cancelled"].includes(j.phase);
   const cur = order.indexOf(j.phase);
-  $("steps").innerHTML = PHASES.filter(p => j.install || p[0] === "build").map(([k, label], i) => {
+  $("steps").innerHTML = PHASES.filter(p => j.install || p[0] === "build").map(([k, lk], i) => {
+    let label = t(lk);
     let cls = "";
     if (k === j.phase) cls = "now";
     else if ((j.phase === "done") || (cur > i)) cls = "done";
-    if (k === "build" && j.skipped_build) label = "App unverändert ✓";
+    if (k === "build" && j.skipped_build) label = t("unchanged");
     else if (cls === "done") label += " ✓";
     return `<span class="${cls}">${label}</span>`;
   }).join("");
@@ -808,24 +1020,24 @@ function renderJob() {
 
   const msg = $("jobMsg");
   const mins = Math.floor(j.elapsed / 60), secs = j.elapsed % 60;
-  const t = mins ? `${mins} min ${secs} s` : `${secs} s`;
+  const time = mins ? `${mins} min ${secs} s` : `${secs} s`;
   if (j.phase === "build") {
-    msg.innerHTML = `<b>${escapeHtml(j.step_text || "App wird erstellt")}</b> <span class="muted small">(Schritt ${j.step || 1} von ${j.total} · ${t})</span>` +
-      (j.step === 7 ? `<div class="muted small">Das Kompilieren mit Zoom kann ein paar Minuten dauern.</div>` : "");
+    msg.innerHTML = `<b>${escapeHtml(j.step_text || t("building"))}</b> <span class="muted small">${t("step_of", { s: j.step || 1, n: j.total, time })}</span>` +
+      (j.step === 7 ? `<div class="muted small">${t("compile_note")}</div>` : "");
   } else if (j.phase === "wait_watch") {
-    msg.innerHTML = `<div class="banner warn"><b>Die App ist fertig – jetzt die Uhr per USB anstecken.</b>Sobald sie erkannt wird, geht es automatisch weiter. Garmin Express bitte schließen.</div>`;
+    msg.innerHTML = `<div class="banner warn"><b>${t("wait_title")}</b>${t("wait_text")}</div>`;
   } else if (j.phase === "install") {
-    msg.innerHTML = `<b>Kopiere auf die Uhr …</b> <span class="muted small">Bitte das Kabel nicht trennen.</span>`;
+    msg.innerHTML = `<b>${t("installing")}</b> <span class="muted small">${t("no_unplug")}</span>`;
   } else if (j.phase === "done") {
     msg.innerHTML = j.install
-      ? `<div class="banner ok"><b>${escapeHtml(j.message)}</b>Jetzt das Kabel trennen. Die Uhr installiert die App dabei automatisch (ein paar Sekunden). Dann START drücken und „Photo Gallery“ öffnen.</div>`
-      : `<div class="banner ok"><b>${escapeHtml(j.message)}</b>Zum Übertragen die Uhr anstecken und „Auf die Uhr laden“ klicken.</div>`;
+      ? `<div class="banner ok"><b>${escapeHtml(j.message)}</b>${t("done_install")}</div>`
+      : `<div class="banner ok"><b>${escapeHtml(j.message)}</b>${t("done_build")}</div>`;
   } else if (j.phase === "error") {
-    msg.innerHTML = `<div class="banner err"><b>Das hat nicht geklappt</b><pre></pre></div>`;
+    msg.innerHTML = `<div class="banner err"><b>${t("failed")}</b><pre></pre></div>`;
     msg.querySelector("pre").textContent = j.message;
   } else if (j.phase === "cancelled") {
-    msg.innerHTML = `<div class="banner warn"><b>Abgebrochen.</b></div>`;
-  } else msg.textContent = "Starte …";
+    msg.innerHTML = `<div class="banner warn"><b>${t("cancelled")}</b></div>`;
+  } else msg.textContent = t("starting");
 
   if (j.lines.length) {
     const log = $("log");
@@ -848,9 +1060,9 @@ function updateButtons() {
   $("cancel").classList.toggle("hidden", !b);
   $("drop").style.pointerEvents = b && status.job.phase === "build" ? "none" : "";
   let hint = "";
-  if (!n) hint = "Zuerst Bilder hinzufügen.";
-  else if (!setupOk) hint = "Erst die Einrichtung oben abschließen.";
-  else if (!b && devs.length === 0) hint = "Uhr noch nicht angesteckt – du kannst trotzdem starten, das Kopieren wartet dann auf die Uhr.";
+  if (!n) hint = t("hint_add");
+  else if (!setupOk) hint = t("hint_setup");
+  else if (!b && devs.length === 0) hint = t("hint_nowatch");
   $("goHint").textContent = hint;
 }
 
@@ -869,15 +1081,25 @@ async function poll() {
   clearTimeout(pollTimer);
   try {
     status = await api("/api/status?since=" + jobLines);
-    if (offline) { offline = false; toast("Wieder verbunden", 1500); }
+    if (offline) { offline = false; toast(t("reconnected"), 1500); }
     renderWatch(); renderJob(); updateButtons();
   } catch (e) {
-    if (!offline) { offline = true; toast("Keine Verbindung zum Uploader – ist das schwarze Fenster noch offen?", 10000); }
+    if (!offline) { offline = true; toast(t("offline"), 10000); }
   }
   pollTimer = setTimeout(poll, busy() ? 800 : 2000);
 }
 
+$("langSel").onchange = async () => {
+  LANG = $("langSel").value;
+  applyI18n();
+  try { await post("/api/settings", { sprache: LANG }); } catch (e) { toast(e.message); }
+  await loadSettings().catch(() => {});
+  renderPhotos(); renderWatch(); renderJob(); refreshCheck();
+  if (ed.index >= 0) openEditor(ed.index);
+};
+
 (async () => {
+  LANG = browserLang(); applyI18n();
   try { await loadSettings(); } catch (e) {}
   await loadPhotos().catch(() => {});
   await poll();

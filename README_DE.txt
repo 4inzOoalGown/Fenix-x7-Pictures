@@ -138,7 +138,7 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
 --------------------------------------------------------------------------------
 
  1. Den Ordner "photos" anlegen bzw. leeren (Beispielbilder liegen im
-    Ordner "beispielbilder").
+    Ordner "samples").
  2. Eigene Bilder hineinkopieren (PNG, auch JPG geht), z. B.
         bild01.png, bild02.png, ... bild15.png
     Die Reihenfolge auf der Uhr = alphabetische Reihenfolge der Dateinamen
@@ -460,7 +460,7 @@ Dieses Projekt wurde in einer Umgebung OHNE Garmin SDK erstellt. Deshalb:
     einstellungen.ini        Einstellungen
     README_DE.txt            diese Anleitung
     photos\                  HIER die eigenen Bilder hinein
-    beispielbilder\          sieben Beispielbilder (Landschaften)
+    samples\                 sieben Beispielbilder (Landschaften)
     vorschau\                Vorschau der Display-Darstellung (wird erzeugt)
     bin\                     fertige App PhotoGallery.prg (wird erzeugt)
     developer_key\           eigener Signatur-Schluessel (wird erzeugt)

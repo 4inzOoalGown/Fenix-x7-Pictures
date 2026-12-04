@@ -33,7 +33,7 @@ class GalleryView extends WatchUi.View {
     private var _slideshow = false;
     private var _timer = null;
 
-    // Zoom-Zustand
+    // Zoom state
     private var _zoomMode = false;
     private var _zoomLevel = 0;
     private var _sub = 0;
@@ -47,7 +47,7 @@ class GalleryView extends WatchUi.View {
     private var _tileKeys = null;
     private var _tileBmps = null;
 
-    // Touch-Zustand
+    // Touch state
     private var _controls = false;
     private var _hideTimer = null;
     private var _dragActive = false;
@@ -99,7 +99,7 @@ class GalleryView extends WatchUi.View {
 
         if (_count == 0) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(sw / 2, sh / 2, Graphics.FONT_SMALL, "Keine Bilder",
+            dc.drawText(sw / 2, sh / 2, Graphics.FONT_SMALL, PhotoData.TXT_NO_PHOTOS,
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
@@ -122,7 +122,7 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // Zeichnen
+    // Drawing
 
     private function drawBase(dc, sw, sh) {
         if (_loadedIndex != _index || _bitmap == null) {
@@ -207,11 +207,11 @@ class GalleryView extends WatchUi.View {
     private function drawZoomLabel(dc, sw, sh) {
         var text = _labels[_zoomLevel];
         if (_sub == GalleryMode.SUB_PAN_V) {
-            text = text + "  Hoch/Runter";
+            text = text + "  " + PhotoData.TXT_PAN_V;
         } else if (_sub == GalleryMode.SUB_PAN_H) {
-            text = text + "  Links/Rechts";
+            text = text + "  " + PhotoData.TXT_PAN_H;
         } else {
-            text = text + "  Zoom +/-";
+            text = text + "  " + PhotoData.TXT_ZOOM;
         }
         drawLabel(dc, sw / 2, (sh * 88) / 100, text, Graphics.FONT_XTINY);
     }
@@ -220,7 +220,7 @@ class GalleryView extends WatchUi.View {
         var font = Graphics.FONT_XTINY;
         var counter = Lang.format("$1$/$2$", [_index + 1, _count]);
         if (_slideshow) {
-            counter = counter + "  Auto";
+            counter = counter + "  " + PhotoData.TXT_AUTO;
         }
         drawLabel(dc, sw / 2, (sh * 12) / 100, _names[_index], font);
         drawLabel(dc, sw / 2, (sh * 88) / 100, counter, font);
@@ -288,7 +288,7 @@ class GalleryView extends WatchUi.View {
         return dx * dx + dy * dy <= r * r;
     }
 
-    // Tasten
+    // Buttons
 
     function isZoomMode() {
         return _zoomMode;
@@ -350,7 +350,7 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // BACK im Zoom-Modus
+    // BACK in zoom mode
     function exitZoom() {
         hideControls();
         resetZoom();
@@ -395,7 +395,7 @@ class GalleryView extends WatchUi.View {
         }
     }
 
-    // Doppeltippen
+    // Double tap
     private function doubleTapZoom(x, y) {
         if (_zoomCount <= 1) {
             return;
@@ -563,7 +563,7 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // Bildwechsel
+    // Next / previous picture
 
     function navigate(step) {
         if (_count == 0) {
@@ -600,7 +600,7 @@ class GalleryView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // Zoom intern
+    // Zoom internals
 
     private function isZoomed() {
         return _zoomMode && _zoomLevel > 0 && _lvl != null;
@@ -652,7 +652,7 @@ class GalleryView extends WatchUi.View {
         zoomTo(newLevel, cx, cy, true);
     }
 
-    // Zoomstufe setzen
+    // Set zoom level
     private function zoomTo(newLevel, cx, cy, snap) {
         _tileKeys = null;
         _tileBmps = null;
@@ -743,7 +743,7 @@ class GalleryView extends WatchUi.View {
         return v;
     }
 
-    // Diashow-Timer
+    // Slideshow timer
 
     private function startTimer() {
         if (_timer == null) {

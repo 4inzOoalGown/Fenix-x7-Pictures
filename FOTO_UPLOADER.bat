@@ -3,7 +3,6 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 title Photo Gallery - Foto-Uploader
 
-
 set "PYEXE="
 py -3 --version >nul 2>&1
 if not errorlevel 1 set "PYEXE=py -3"
@@ -16,20 +15,23 @@ if not defined PYEXE goto :nopython
 %PYEXE% "%~dp0tools\uploader.py" %*
 if errorlevel 1 (
     echo.
-    echo  Der Foto-Uploader wurde mit einem Fehler beendet - siehe Meldung oben.
+    echo  The Foto-Uploader stopped with an error - see the message above.
     pause
 )
 exit /b
 
 :nopython
 echo.
-echo  FEHLER: Python wurde nicht gefunden.
+echo  ERROR: Python was not found.
 echo.
-echo  Einmalige Installation:
-echo    1. Im Browser oeffnen:  https://www.python.org/downloads/
-echo    2. "Download Python 3.x" anklicken und den Installer starten.
-echo    3. WICHTIG: im ersten Fenster "Add python.exe to PATH" anhaken.
-echo    4. "Install Now" anklicken, danach FOTO_UPLOADER.bat erneut starten.
+echo  One-time setup:
+echo    1. Open https://www.python.org/downloads/
+echo    2. Click "Download Python 3.x" and start the installer.
+echo    3. IMPORTANT: tick "Add python.exe to PATH" in the first window.
+echo    4. Click "Install Now", then start this file again.
+echo.
+echo  Easier: use the Windows program from
+echo  https://github.com/giudicea/fenix-x7-pictures/releases/latest
 echo.
 pause
 exit /b 1

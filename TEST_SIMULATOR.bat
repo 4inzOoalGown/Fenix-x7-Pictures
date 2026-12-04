@@ -1,8 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Photo Gallery - Test im Simulator
-
+title Photo Gallery - test in the simulator
 
 set "PYEXE="
 py -3 --version >nul 2>&1
@@ -12,7 +11,7 @@ if not defined PYEXE (
     if not errorlevel 1 set "PYEXE=python"
 )
 if not defined PYEXE (
-    echo  FEHLER: Python wurde nicht gefunden. Siehe README_DE.txt.
+    echo  ERROR: Python was not found.
     pause
     exit /b 1
 )

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Foto-Uploader fuer die Photo Gallery (Garmin Fenix 7 / 7X)."""
+"""Foto-Uploader for Photo Gallery (Garmin Fenix 7 / 7X)."""
 
 import sys
 
 if sys.version_info < (3, 8):
-    print("FEHLER: Python 3.8 oder neuer wird benoetigt.")
+    print("ERROR: Python 3.8 or newer is required.")
     sys.exit(1)
 
 import hashlib
@@ -41,7 +41,7 @@ PREVIEW_DIR = PROJECT / "vorschau"
 STATE_DIR = PROJECT / ".uploader"
 THUMB_DIR = STATE_DIR / "thumbs"
 WATCH_DIR = STATE_DIR / "uhr"
-SAMPLES_DIR = PROJECT / "beispielbilder"
+SAMPLES_DIR = PROJECT / "samples"
 LAST_BUILD = STATE_DIR / "letzter_build.json"
 SETTINGS_FILE = PROJECT / "einstellungen.ini"
 JRE_DIR = PROJECT / "jre"
@@ -68,10 +68,24 @@ EDITABLE = {
     "max_bilder": r"^[0-9]{1,2}$",
     "diashow_sekunden": r"^[0-9]{1,3}$",
     "info_beim_start": r"^(ja|nein)$",
+    "sprache": r"^(|en|de|es|fr)$",
 }
 
 
 import build  # noqa: E402
+import i18n  # noqa: E402
+from i18n import tr as _tr  # noqa: E402
+
+
+def lang():
+    try:
+        return i18n.resolve(read_settings_raw().get("sprache", ""))
+    except Exception:
+        return i18n.system_lang()
+
+
+def tr(key, **kw):
+    return _tr(key, lang(), **kw)
 
 if (JRE_DIR / "bin" / ("java.exe" if os.name == "nt" else "java")).is_file():
     os.environ["JAVA_HOME"] = str(JRE_DIR)
@@ -82,7 +96,7 @@ def log(text):
     print("  " + text, flush=True)
 
 
-# Bilder im Ordner photos
+# Photos
 _photos_lock = threading.RLock()
 PREFIX_RE = re.compile(r"^\d{1,3}_")
 
@@ -155,9 +169,9 @@ def renumber(order_names):
 def save_upload(filename, data):
     stem, ext = clean_filename(filename)
     if ext not in DIRECT_EXT + CONVERT_EXT:
-        raise ValueError("'{}' ist kein unterstuetztes Bild (PNG, JPG, WEBP, HEIC ...).".format(filename))
+        raise ValueError(tr("unsupported_image", name=filename))
     if not data:
-        raise ValueError("'{}' ist leer.".format(filename))
+        raise ValueError(tr("empty_file", name=filename))
     with _photos_lock:
         PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
         renumber([p.name for p in list_photos()])
@@ -194,7 +208,7 @@ def image_check(data, filename):
         with Image.open(io.BytesIO(data)) as im:
             im.verify()
     except Exception:
-        raise ValueError("'{}' ist beschaedigt oder kein gueltiges Bild.".format(filename))
+        raise ValueError(tr("broken_image", name=filename))
 
 
 def convert_to_jpg(data, ext, filename, target):
@@ -204,8 +218,7 @@ def convert_to_jpg(data, ext, filename, target):
             heif = build.ensure_package("pillow_heif", "pillow-heif")
             heif.register_heif_opener()
         except Exception:
-            raise ValueError("HEIC-Bilder (iPhone) brauchen das Paket 'pillow-heif', das nicht "
-                             "installiert werden konnte. Bitte das Bild als JPG speichern.")
+            raise ValueError(tr("heic_missing"))
     try:
         im = Image.open(io.BytesIO(data))
         im.load()
@@ -221,8 +234,7 @@ def convert_to_jpg(data, ext, filename, target):
     except ValueError:
         raise
     except Exception:
-        raise ValueError("'{}' konnte nicht gelesen werden (beschaedigt oder unbekanntes Format)."
-                         .format(filename))
+        raise ValueError(tr("broken_image", name=filename))
 
 
 def thumbnail(name):
@@ -275,7 +287,7 @@ def get_crop(name):
 
 def set_crop(name, crop):
     if not (PHOTOS_DIR / name).is_file():
-        raise ValueError("Bild nicht gefunden.")
+        raise ValueError(tr("photo_not_found"))
     with _crop_lock:
         crops = load_crops()
         c = build.valid_crop(crop) if crop else None
@@ -415,7 +427,7 @@ def load_samples():
     files = sorted(p for p in SAMPLES_DIR.glob("*") if p.suffix.lower() in DIRECT_EXT) \
         if SAMPLES_DIR.is_dir() else []
     if not files:
-        raise ValueError("Der Ordner 'beispielbilder' fehlt oder ist leer.")
+        raise ValueError(tr("samples_missing"))
     for p in files:
         save_upload(base_name(p.name), p.read_bytes())
     return len(files)
@@ -444,7 +456,7 @@ def photo_info():
         crop = crops.get(build.crop_key(p.name))
         if crop and dims:
             dims = [max(1, round(dims[0] * crop["w"])), max(1, round(dims[1] * crop["h"]))]
-        out.append({"name": p.name, "label": os.path.splitext(base_name(p.name))[0],
+        out.append({"name": p.name, "label": os.path.splitext(base_name(p.name))[0].replace("_", " "),
                     "size": st.st_size, "dims": dims, "v": int(st.st_mtime),
                     "crop": crop})
     return out
@@ -472,10 +484,10 @@ def write_settings(changes):
     clean = {}
     for k, v in changes.items():
         if k not in EDITABLE:
-            raise ValueError("Unbekannte Einstellung: {}".format(k))
+            raise ValueError(tr("unknown_setting", name=k))
         v = str(v).strip()
         if not re.match(EDITABLE[k], v):
-            raise ValueError("Ungueltiger Wert fuer {}: {}".format(k, v))
+            raise ValueError(tr("invalid_value", name=k, value=v))
         clean[k] = v
     text = SETTINGS_FILE.read_bytes().decode("utf-8-sig") if SETTINGS_FILE.is_file() else "[galerie]\r\n"
     nl = "\r\n" if "\r\n" in text else "\n"
@@ -495,7 +507,7 @@ def write_settings(changes):
         m = re.match(r"^(\s*)([A-Za-z_]+)(\s*=\s*)", line)
         if m and m.group(2).lower() in clean and not s.startswith((";", "#")):
             key = m.group(2).lower()
-            lines[i] = m.group(1) + m.group(2) + m.group(3) + clean[key]
+            lines[i] = m.group(1) + m.group(2) + " = " + clean[key]
             done.add(key)
     missing = [k for k in clean if k not in done]
     if missing:
@@ -521,38 +533,31 @@ def check_setup():
         settings = build.load_settings()
         build.DEVICE_ID = settings["geraet"]
         build.DEVICE_NAME = build.DEVICES[build.DEVICE_ID]["name"]
-        items.append({"id": "settings", "ok": True, "text": "einstellungen.ini ist in Ordnung"})
+        items.append({"id": "settings", "ok": True, "text": tr("check_settings_ok")})
     except build.BuildError as e:
         return {"ok": False, "items": [{"id": "settings", "ok": False,
-                                        "text": "einstellungen.ini ist fehlerhaft", "help": str(e)}]}
-    try:
-        import PIL
-        items.append({"id": "pillow", "ok": True, "text": "Python + Pillow"})
-    except ImportError:
-        items.append({"id": "pillow", "ok": True, "text": "Python (Pillow wird beim ersten Bild installiert)"})
+                                        "text": tr("check_settings_bad"), "help": str(e)}]}
+    items.append({"id": "pillow", "ok": True, "text": tr("check_pillow")})
     try:
         monkeyc = build.find_monkeyc(settings)
     except build.BuildError:
         monkeyc = None
     items.append({"id": "sdk", "ok": monkeyc is not None,
-                  "text": "Garmin Connect IQ SDK" + (" gefunden" if monkeyc else " fehlt")})
+                  "text": tr("check_sdk_ok" if monkeyc else "check_sdk_missing")})
     dev = build.find_device_dir()
     items.append({"id": "device", "ok": dev is not None,
-                  "text": "Uhrmodell '{}' im SDK".format(build.DEVICE_NAME) + (" installiert" if dev else " fehlt")})
+                  "text": tr("check_device_ok" if dev else "check_device_missing", device=build.DEVICE_NAME)})
     bundled = JRE_DIR.is_dir()
     java = shutil.which("java") or os.environ.get("JAVA_HOME")
     items.append({"id": "java", "ok": bool(java),
-                  "text": "Java" + (" (mitgeliefert)" if bundled else " gefunden" if java else " nicht gefunden"),
-                  "help": None if java else
-                  "Java installieren, z. B. Eclipse Temurin von https://adoptium.net/ "
-                  "(beim Installieren 'Add to PATH' und 'Set JAVA_HOME' anhaken), danach den "
-                  "Foto-Uploader neu starten."})
-    return {"ok": all(i["ok"] for i in items), "items": items, "program": FROZEN,
+                  "text": tr("check_java_bundled" if bundled else "check_java_ok" if java else "check_java_missing"),
+                  "help": None if java else tr("java_help")})
+    return {"ok": all(i["ok"] for i in items), "items": items, "program": FROZEN, "lang": lang(),
             "device": build.DEVICE_ID, "device_name": build.DEVICE_NAME,
             "device_label": build.DEVICE_NAME.replace("Fenix", "fenix")}
 
 
-# Uhr erkennen
+# Watch detection
 def guess_model(name):
     n = name.lower()
     if re.search(r"f.nix\s*7\s*x", n):
@@ -565,14 +570,14 @@ def guess_model(name):
 
 
 def detect_watch():
-    """Gibt {'devices': [{'name', 'kind'}], 'error': ...} zurueck."""
+    """Returns {'devices': [{'name', 'kind'}], 'error': ...}."""
     if TEST_WATCH_DIR:
         d = Path(TEST_WATCH_DIR)
         if (d / "GARMIN" / "Apps").is_dir():
-            return {"devices": [{"name": "fēnix 7X (Testordner)", "kind": "test"}]}
+            return {"devices": [{"name": "fēnix 7X (test)", "kind": "test"}]}
         return {"devices": []}
     if not IS_WINDOWS:
-        return {"devices": [], "error": "Die Uhr-Erkennung funktioniert nur unter Windows."}
+        return {"devices": [], "error": tr("watch_windows_only")}
     try:
         r = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -580,7 +585,7 @@ def detect_watch():
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=40,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired) as e:
-        return {"devices": [], "error": "Suche fehlgeschlagen ({})".format(type(e).__name__)}
+        return {"devices": [], "error": tr("watch_search_failed", err=type(e).__name__)}
     out = r.stdout.decode("utf-8", errors="replace").strip().splitlines()
     for line in reversed(out):
         line = line.strip().lstrip("﻿")
@@ -594,7 +599,7 @@ def detect_watch():
                                     for d in devs]}
             except ValueError:
                 break
-    return {"devices": [], "error": "Unerwartete Antwort der Uhr-Suche."}
+    return {"devices": [], "error": tr("watch_bad_answer")}
 
 
 class WatchMonitor(threading.Thread):
@@ -636,7 +641,7 @@ class WatchMonitor(threading.Thread):
 monitor = WatchMonitor()
 
 
-# Auftrag: App bauen und auf die Uhr kopieren
+# Job: build the app and copy it to the watch
 def inputs_fingerprint():
     h = hashlib.sha256()
     for p in list_photos():
@@ -693,19 +698,16 @@ class Job:
                 self._install()
             if self.cancel_flag.is_set():
                 self.phase = "cancelled"
-                self.message = "Abgebrochen."
+                self.message = tr("job_cancelled")
             else:
                 self.phase = "done"
-                if self.install:
-                    self.message = "Fertig! Die Bilder sind auf der Uhr."
-                else:
-                    self.message = "Fertig! Die App ist erstellt (bin\\PhotoGallery.prg)."
+                self.message = tr("job_done_install" if self.install else "job_done_build")
         except JobError as e:
             self.phase = "cancelled" if self.cancel_flag.is_set() else "error"
-            self.message = "Abgebrochen." if self.cancel_flag.is_set() else str(e)
+            self.message = tr("job_cancelled") if self.cancel_flag.is_set() else str(e)
         except Exception as e:
             self.phase = "error"
-            self.message = "Unerwarteter Fehler: {}: {}".format(type(e).__name__, e)
+            self.message = tr("job_unexpected", err="{}: {}".format(type(e).__name__, e))
         finally:
             self.finished = time.time()
             monitor.paused = False
@@ -724,7 +726,9 @@ class Job:
             self.add(line)
             m = re.match(r"^\[(\d+)/(\d+)\]\s*(.*)", line.strip())
             if m and self.phase == "build":
-                self.step, self.total, self.step_text = int(m.group(1)), int(m.group(2)), m.group(3)
+                self.step, self.total = int(m.group(1)), int(m.group(2))
+                key = "step_6_images" if self.step == 6 and self.total == 6 else "step_{}".format(self.step)
+                self.step_text = tr(key) if key in i18n.T else m.group(3)
         self.proc.wait()
         rc = self.proc.returncode
         self.proc = None
@@ -733,24 +737,24 @@ class Job:
     def _build(self):
         fp = inputs_fingerprint()
         if not list_photos():
-            raise JobError("Es sind noch keine Bilder ausgewaehlt.")
+            raise JobError(tr("job_no_photos"))
         if not self.force_build and PRG_FILE.is_file() and LAST_BUILD.is_file():
             try:
                 last = json.loads(LAST_BUILD.read_text(encoding="utf-8"))
                 if last.get("fingerprint") == fp and last.get("prg_size") == PRG_FILE.stat().st_size:
                     self.skipped_build = True
-                    self.add("Bilder und Einstellungen unveraendert - die vorhandene App wird verwendet.")
+                    self.add("Pictures and settings unchanged - using the existing app.")
                     return
             except (OSError, ValueError):
                 pass
         self.phase = "build"
-        self.step_text = "App wird erstellt"
+        self.step_text = tr("job_building")
         cmd = [sys.executable, "--build"] if FROZEN else [sys.executable, "-u", str(BUILD_PY)]
         rc = self._run_proc(cmd, "utf-8")
         if self.cancel_flag.is_set():
-            raise JobError("Abgebrochen.")
+            raise JobError(tr("job_cancelled"))
         if rc != 0:
-            raise JobError(self._error_from_log() or "Das Erstellen der App ist fehlgeschlagen.")
+            raise JobError(self._error_from_log())
         STATE_DIR.mkdir(exist_ok=True)
         LAST_BUILD.write_text(json.dumps({"fingerprint": inputs_fingerprint(),
                                           "prg_size": PRG_FILE.stat().st_size,
@@ -759,49 +763,67 @@ class Job:
     def _error_from_log(self):
         with self.lock:
             lines = list(self.lines)
+        info = None
+        body = []
         for i in range(len(lines) - 1, -1, -1):
-            if lines[i].strip() in ("FEHLER", "UNERWARTETER FEHLER"):
-                body = [l.strip() for l in lines[i + 2:] if l.strip() and not l.startswith("====")]
-                return "\n".join(body[:14])
-        return None
+            s = lines[i].strip()
+            if s.startswith("@@error ") and info is None:
+                try:
+                    info = json.loads(s[8:])
+                except ValueError:
+                    info = None
+            if s in ("ERROR", "UNEXPECTED ERROR"):
+                body = [l.strip() for l in lines[i + 2:]
+                        if l.strip() and not l.startswith("====") and not l.startswith("@@")]
+                break
+        key = (info or {}).get("key") or "generic"
+        kw = (info or {}).get("kw") or {}
+        name = "err_" + key
+        msg = tr(name if name in i18n.T else "err_generic", **kw)
+        if key == "compile":
+            hints = [tr(h) for h in kw.get("hints", []) if h in i18n.T]
+            if hints:
+                msg += "\n- " + "\n- ".join(hints)
+        elif key in ("generic", "settings") and body:
+            msg += "\n" + "\n".join(body[:10])
+        return msg + "\n" + tr("details_below")
 
     def _wait_for_watch(self):
         self.phase = "wait_watch"
-        self.step_text = "Warte auf die Uhr (per USB anstecken)"
+        self.step_text = tr("job_wait_watch")
         deadline = time.time() + 15 * 60
         while not self.cancel_flag.is_set():
             st = monitor.snapshot()
             if st["devices"] and time.time() - st["checked"] < 8:
                 return
             if time.time() > deadline:
-                raise JobError("Die Uhr wurde nicht gefunden. Die App ist fertig gebaut - "
-                               "Uhr anstecken und erneut 'Auf die Uhr laden' klicken.")
+                raise JobError(tr("job_watch_timeout"))
             monitor.interest()
             monitor.wake.set()
             self.cancel_flag.wait(2.0)
 
     def _install(self):
         self.phase = "install"
-        self.step_text = "Auf die Uhr kopieren"
+        self.step_text = tr("job_installing")
         monitor.paused = True
         if TEST_WATCH_DIR:
             dest = Path(TEST_WATCH_DIR) / "GARMIN" / "Apps" / PRG_FILE.name
-            self.add("  Kopiere {} -> {}".format(PRG_FILE, dest))
+            self.add("  Copying {} -> {}".format(PRG_FILE, dest))
             shutil.copyfile(str(PRG_FILE), str(dest))
-            self.add("  FERTIG - die App ist auf der Uhr.")
+            self.add("  DONE - the app is on the watch.")
             return
         if not IS_WINDOWS:
-            raise JobError("Das Kopieren auf die Uhr funktioniert nur unter Windows.")
+            raise JobError(tr("job_install_windows_only"))
         rc = self._run_proc(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
                              "Bypass", "-File", str(INSTALL_PS1), "-PrgPath", str(PRG_FILE), "-Yes"],
                             "utf-8")
         if self.cancel_flag.is_set():
-            raise JobError("Abgebrochen.")
+            raise JobError(tr("job_cancelled"))
         if rc != 0:
             with self.lock:
-                errs = [l.strip() for l in self.lines if "FEHLER" in l or "WARNUNG" in l]
-            raise JobError((errs[-1] if errs else "Das Kopieren auf die Uhr ist fehlgeschlagen.") +
-                           "\nTipp: Garmin Express schliessen, Uhr neu anstecken und nochmal versuchen.")
+                errs = [l.strip() for l in self.lines if "ERROR:" in l]
+            raise JobError(tr("job_install_failed") + ("\n" + errs[-1] if errs else "") +
+                           "\n" + tr("job_install_tip"))
 
     def cancel(self):
         self.cancel_flag.set()
@@ -830,7 +852,7 @@ def start_job(install, force_build):
     global _job
     with _job_lock:
         if _job is not None and _job.finished is None:
-            raise ValueError("Es laeuft bereits ein Vorgang.")
+            raise ValueError(tr("job_running"))
         _job = Job(install, force_build)
         threading.Thread(target=_job.run, daemon=True).start()
         return _job
@@ -867,7 +889,7 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self, limit=1024 * 1024):
         n = int(self.headers.get("Content-Length") or 0)
         if n > limit:
-            raise ValueError("Datei zu gross (hoechstens {} MB).".format(limit // (1024 * 1024)))
+            raise ValueError(tr("file_too_big", mb=limit // (1024 * 1024)))
         data = b""
         while len(data) < n:
             chunk = self.rfile.read(min(1 << 20, n - len(data)))
@@ -880,11 +902,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return json.loads(self._body().decode("utf-8") or "{}")
         except ValueError:
-            raise ValueError("Ungueltige Anfrage.")
+            raise ValueError(tr("bad_request"))
 
     def do_GET(self):
         if not self._host_ok():
-            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+            return self._error("Forbidden.", HTTPStatus.FORBIDDEN)
         url = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(url.query)
         path = url.path
@@ -895,19 +917,19 @@ class Handler(BaseHTTPRequestHandler):
                 icon = TOOLS / "icon_master.png"
                 if icon.is_file():
                     return self._send(200, icon.read_bytes(), "image/png")
-                return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                return self._error("Not found.", HTTPStatus.NOT_FOUND)
             if path == "/api/photos":
                 return self._send(200, {"photos": photo_info(),
                                         "max": int(read_settings_raw().get("max_bilder") or 15)})
             if path == "/api/thumb":
                 data = thumbnail(q.get("name", [""])[0])
                 if data is None:
-                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                    return self._error("Not found.", HTTPStatus.NOT_FOUND)
                 return self._send(200, data, "image/jpeg")
             if path == "/api/image":
                 data = editor_image(q.get("name", [""])[0])
                 if data is None:
-                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                    return self._error("Not found.", HTTPStatus.NOT_FOUND)
                 return self._send(200, data, "image/jpeg")
             if path == "/api/uhr":
                 name = q.get("name", [""])[0]
@@ -915,7 +937,7 @@ class Handler(BaseHTTPRequestHandler):
                 scale = 1 if q.get("scale", ["2"])[0] == "1" else 2
                 data = renderer.render(name, crop, scale)
                 if data is None:
-                    return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                    return self._error("Not found.", HTTPStatus.NOT_FOUND)
                 return self._send(200, data, "image/png")
             if path == "/api/settings":
                 return self._send(200, read_settings_raw())
@@ -947,8 +969,8 @@ class Handler(BaseHTTPRequestHandler):
                 p = PREVIEW_DIR / name
                 if p.parent == PREVIEW_DIR and p.is_file() and p.suffix.lower() == ".png":
                     return self._send(200, p.read_bytes(), "image/png")
-                return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
-            return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+                return self._error("Not found.", HTTPStatus.NOT_FOUND)
+            return self._error("Not found.", HTTPStatus.NOT_FOUND)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as e:
@@ -959,30 +981,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._host_ok():
-            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+            return self._error("Forbidden.", HTTPStatus.FORBIDDEN)
         origin = self.headers.get("Origin")
         if origin and urllib.parse.urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
-            return self._error("Nicht erlaubt.", HTTPStatus.FORBIDDEN)
+            return self._error("Forbidden.", HTTPStatus.FORBIDDEN)
         url = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(url.query)
         busy = _job is not None and _job.finished is None
         try:
             if url.path == "/api/upload":
                 if busy and _job.phase == "build":
-                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                    raise ValueError(tr("busy_build"))
                 name = q.get("name", [""])[0]
                 data = self._body(MAX_UPLOAD)
                 saved = save_upload(name, data)
                 return self._send(200, {"ok": True, "name": saved})
             if url.path == "/api/order":
                 if busy and _job.phase == "build":
-                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                    raise ValueError(tr("busy_build"))
                 body = self._json()
                 renumber([str(n) for n in body.get("order", [])])
                 return self._send(200, {"ok": True})
             if url.path == "/api/delete":
                 if busy and _job.phase == "build":
-                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                    raise ValueError(tr("busy_build"))
                 body = self._json()
                 names = body.get("names")
                 with _photos_lock:
@@ -996,17 +1018,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "deleted": len(targets)})
             if url.path == "/api/crop":
                 if busy and _job.phase == "build":
-                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                    raise ValueError(tr("busy_build"))
                 body = self._json()
                 set_crop(str(body.get("name", "")), body.get("crop"))
                 return self._send(200, {"ok": True})
             if url.path == "/api/samples":
                 if busy and _job.phase == "build":
-                    raise ValueError("Bitte warten, bis die App fertig erstellt ist.")
+                    raise ValueError(tr("busy_build"))
                 return self._send(200, {"ok": True, "count": load_samples()})
             if url.path == "/api/settings":
                 if busy:
-                    raise ValueError("Bitte warten, bis der laufende Vorgang fertig ist.")
+                    raise ValueError(tr("busy_job"))
                 write_settings(self._json())
                 return self._send(200, {"ok": True, "settings": read_settings_raw()})
             if url.path == "/api/start":
@@ -1026,7 +1048,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/openurl":
                 target = str(self._json().get("url", ""))
                 if target not in OPEN_URLS:
-                    raise ValueError("Unbekannte Adresse.")
+                    raise ValueError(tr("unknown_target"))
                 webbrowser.open(target)
                 return self._send(200, {"ok": True})
             if url.path == "/api/open":
@@ -1034,12 +1056,12 @@ class Handler(BaseHTTPRequestHandler):
                 folder = {"photos": PHOTOS_DIR, "bin": PRG_FILE.parent,
                           "project": PROJECT, "vorschau": PREVIEW_DIR}.get(what)
                 if folder is None:
-                    raise ValueError("Unbekannter Ordner.")
+                    raise ValueError(tr("unknown_target"))
                 folder.mkdir(parents=True, exist_ok=True)
                 if IS_WINDOWS:
                     os.startfile(str(folder))
                 return self._send(200, {"ok": True})
-            return self._error("Nicht gefunden.", HTTPStatus.NOT_FOUND)
+            return self._error("Not found.", HTTPStatus.NOT_FOUND)
         except ValueError as e:
             return self._error(str(e))
         except (BrokenPipeError, ConnectionResetError):
@@ -1057,7 +1079,7 @@ class Server(ThreadingHTTPServer):
 
 
 def already_running(port):
-    """True, wenn auf dem Port schon ein Foto-Uploader laeuft."""
+    """True if a Foto-Uploader is already running on the port."""
     import urllib.request
     try:
         with urllib.request.urlopen("http://127.0.0.1:{}/api/settings".format(port), timeout=2) as r:
@@ -1164,10 +1186,10 @@ def main():
         print(json.dumps(detect_watch(), ensure_ascii=False))
         sys.exit(0)
     import argparse
-    ap = argparse.ArgumentParser(description="Foto-Uploader fuer die Photo Gallery")
+    ap = argparse.ArgumentParser(description="Foto-Uploader for Photo Gallery")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
-    ap.add_argument("--kein-browser", action="store_true", help="kein Fenster oeffnen")
-    ap.add_argument("--fenster", action="store_true", help="als Programmfenster starten")
+    ap.add_argument("--kein-browser", action="store_true", help="do not open a window")
+    ap.add_argument("--fenster", action="store_true", help="open as an app window")
     args = ap.parse_args()
     app_mode = FROZEN or args.fenster
     if FROZEN:
@@ -1176,7 +1198,7 @@ def main():
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
     if already_running(args.port):
         url = "http://127.0.0.1:{}/".format(args.port)
-        log("Der Foto-Uploader laeuft bereits: " + url)
+        log("The Foto-Uploader is already running: " + url)
         if not args.kein_browser:
             if app_mode:
                 open_window(url)
@@ -1192,9 +1214,9 @@ def main():
     print("   Photo Gallery - Foto-Uploader")
     print("  ==============================================================")
     print()
-    log("Die Oberflaeche laeuft im Browser:  " + url)
-    log("Dieses Fenster bitte OFFEN lassen, solange du den Uploader benutzt.")
-    log("Zum Beenden einfach dieses Fenster schliessen.")
+    log("The interface runs in the browser:  " + url)
+    log("Keep this window OPEN while you use the uploader.")
+    log("To quit, simply close this window.")
     print(flush=True)
     monitor.start()
     if app_mode and not args.kein_browser:
