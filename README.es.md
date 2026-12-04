@@ -88,7 +88,7 @@ El zoom con dos dedos no es posible porque los relojes Garmin no pasan gestos mu
 El programa instala los paquetes Pillow y cryptography y crea la clave de firma (developer key) por sí solo al iniciarse por primera vez.
 `BUILD_APP.bat`, `INSTALL_APP.bat` y `TEST_SIMULATOR.bat` siguen funcionando sin interfaz.
 La primera creación con zoom tarda unos minutos; con «hasta 2×» o «sin zoom» es mucho más rápida.
-Hay un manual detallado en alemán en [`README_DE.txt`](README_DE.txt).
+Todos los ajustes, solución de problemas y detalles técnicos: [manual (inglés)](docs/manual.md).
 
 ## Cómo funciona
 
@@ -110,6 +110,7 @@ El reloj solo carga las teselas visibles, así necesita poca memoria.
 | `source/*.mc` | la app del reloj (Monkey C) |
 | `einstellungen.ini` | ajustes (los nombres de los ajustes están en alemán por compatibilidad) |
 | `samples/` | fotos de ejemplo |
+| `tests/` | pruebas automáticas (se ejecutan en GitHub antes de cada build) |
 | `packaging/`, `.github/workflows/windows.yml` | crean el programa de Windows y el instalador (GitHub Actions) |
 
 ## Ayuda

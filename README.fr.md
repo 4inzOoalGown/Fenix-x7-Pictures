@@ -88,7 +88,7 @@ Le zoom à deux doigts n'est pas possible car les montres Garmin ne transmettent
 Au premier démarrage, le programme installe les paquets Pillow et cryptography et crée lui-même la clé de signature (developer key).
 `BUILD_APP.bat`, `INSTALL_APP.bat` et `TEST_SIMULATOR.bat` fonctionnent toujours sans interface.
 La première création avec zoom prend quelques minutes ; avec « jusqu'à 2× » ou « pas de zoom », c'est bien plus rapide.
-Un manuel détaillé en allemand se trouve dans [`README_DE.txt`](README_DE.txt).
+Tous les réglages, le dépannage et les détails techniques : [manuel (anglais)](docs/manual.md).
 
 ## Fonctionnement
 
@@ -110,6 +110,7 @@ La montre ne charge que les tuiles visibles, elle a donc besoin de peu de mémoi
 | `source/*.mc` | l'app de la montre (Monkey C) |
 | `einstellungen.ini` | réglages (les noms des réglages sont en allemand pour la compatibilité) |
 | `samples/` | photos d'exemple |
+| `tests/` | tests automatiques (exécutés sur GitHub avant chaque build) |
 | `packaging/`, `.github/workflows/windows.yml` | créent le programme Windows et l'installateur (GitHub Actions) |
 
 ## Aide

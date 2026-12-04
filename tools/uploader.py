@@ -78,7 +78,7 @@ EDITABLE = {
     "zb_modus": r"^(fest|diashow)$",
     "zb_intervall": r"^[0-9]{1,4}$",
     "zb_felder": r"^[a-z, ]{0,80}$",
-    "zb_text": r"^[^;#%\r\n\"]{0,30}$",
+    "zb_text": r"^[^;#\r\n\"]{0,30}$",
     "zb_position": r"^(oben|mitte|unten)$",
 }
 
@@ -309,14 +309,6 @@ def set_crop(name, crop):
             crops[build.crop_key(name)] = {k: round(v, 5) for k, v in c.items()}
         else:
             crops.pop(build.crop_key(name), None)
-        save_crops(crops)
-
-
-def forget_crops(names):
-    with _crop_lock:
-        crops = load_crops()
-        for n in names:
-            crops.pop(build.crop_key(n), None)
         save_crops(crops)
 
 
@@ -724,20 +716,7 @@ def photo_info():
     out = []
     for p in files:
         st = p.stat()
-        dims = None
-        try:
-            Image, _ = _pil()
-            with Image.open(str(p)) as im:
-                w, h = im.size
-                try:
-                    o = im.getexif().get(0x0112, 1)
-                    if o in (5, 6, 7, 8):
-                        w, h = h, w
-                except Exception:
-                    pass
-                dims = [w, h]
-        except Exception:
-            pass
+        dims = image_dims(p)
         crop = crops.get(build.crop_key(p.name))
         if crop and dims:
             dims = [max(1, round(dims[0] * crop["w"])), max(1, round(dims[1] * crop["h"]))]
@@ -1262,8 +1241,7 @@ class Handler(BaseHTTPRequestHandler):
                     prg = {"size": PRG_FILE.stat().st_size, "time": int(PRG_FILE.stat().st_mtime)}
                 return self._send(200, {"devices": devices, "checked": st["checked"] > 0,
                                         "watch_error": st["error"], "configured": configured,
-                                        "job": job, "prg": prg, "portable": portable_status(),
-                                        "preview": (PREVIEW_DIR / "00_uebersicht.png").is_file()})
+                                        "job": job, "prg": prg, "portable": portable_status()})
             if path.startswith("/vorschau/"):
                 name = urllib.parse.unquote(path[len("/vorschau/"):])
                 p = PREVIEW_DIR / name

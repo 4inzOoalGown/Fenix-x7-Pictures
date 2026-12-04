@@ -160,7 +160,7 @@ def _number(value, key, lo, hi, cast=float):
 def load_settings():
     raw = dict(DEFAULTS)
     if SETTINGS_FILE.exists():
-        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), interpolation=None)
+        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), interpolation=None, strict=False)
         try:
             cp.read(str(SETTINGS_FILE), encoding="utf-8-sig")
         except (configparser.Error, UnicodeDecodeError) as e:
@@ -1329,7 +1329,6 @@ def main(argv=None):
     else:
         info("Memory limit for watch apps: not found in the device profile"
              + (" (no SDK)." if device_dir is None else "."))
-    tile = screen[0] // 2
     peak_zoom = (screen[0] * screen[1] * 9) // 4
 
     factor = 1.0

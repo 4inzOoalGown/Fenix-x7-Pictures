@@ -1,4 +1,4 @@
-name: Windows build
+name: Build
 
 on:
   push:
@@ -10,7 +10,22 @@ permissions:
   contents: write
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: python -m pip install pillow cryptography pyflakes
+      - name: Lint
+        run: python -m pyflakes tools packaging tests
+      - name: Tests
+        run: python -m unittest discover -s tests -v
+
   build:
+    needs: tests
     runs-on: windows-latest
     defaults:
       run:
@@ -68,7 +83,7 @@ jobs:
           Copy-Item tools\uploader.html, tools\install_app.ps1, tools\icon_master.png stage\tools\
           Get-ChildItem source\*.mc | Where-Object Name -ne "PhotoData.mc" | Copy-Item -Destination stage\source\
           Copy-Item -Recurse resources\drawables, resources\strings stage\resources\
-          Copy-Item manifest.xml, monkey.jungle, einstellungen.ini, LICENSE, README_DE.txt stage\
+          Copy-Item manifest.xml, monkey.jungle, einstellungen.ini, LICENSE stage\
           Copy-Item -Recurse samples stage\
           Copy-Item -Recurse face stage\
           Move-Item jre stage\jre

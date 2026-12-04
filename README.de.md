@@ -88,7 +88,7 @@ Zoomen mit zwei Fingern ist nicht möglich, weil Garmin-Uhren keine Mehrfinger-G
 Die Pakete Pillow und cryptography sowie den Signatur-Schlüssel (Developer Key) richtet das Programm beim ersten Start selbst ein.
 `BUILD_APP.bat`, `INSTALL_APP.bat` und `TEST_SIMULATOR.bat` funktionieren weiterhin ohne Oberfläche.
 Die erste Erstellung mit Zoom dauert einige Minuten, mit „bis 2×“ oder „kein Zoom“ geht es deutlich schneller.
-Die ausführliche Anleitung mit allen Einstellungen und Fehlerbehebung steht in [`README_DE.txt`](README_DE.txt).
+Alle Einstellungen, Fehlerbehebung und technische Details: [Handbuch](docs/manual.de.md).
 
 ## Wie es funktioniert
 
@@ -110,6 +110,7 @@ Die Uhr lädt immer nur die sichtbaren Kacheln. So bleibt der Speicherbedarf kle
 | `source/*.mc` | die App auf der Uhr (Monkey C) |
 | `einstellungen.ini` | Einstellungen |
 | `samples/` | Beispielbilder |
+| `tests/` | automatische Tests (laufen auf GitHub vor jedem Build) |
 | `packaging/`, `.github/workflows/windows.yml` | baut das Windows-Programm und das Installationsprogramm (GitHub Actions) |
 
 Neue Version veröffentlichen: in `packaging/VERSION` eine höhere Nummer eintragen und hochladen. GitHub baut dann automatisch ein neues Release.

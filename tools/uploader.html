@@ -505,7 +505,7 @@ const I18N = {
     asp_1: "Square (best for the round watch)", asp_orig: "like the original", asp_free: "free", ed_fit_all: "(applies to all pictures)",
     ed_help: "Move the frame, drag the corners or use the mouse wheel. The yellow circle shows what is visible on the round watch.",
     ed_tip: "Tip: with “as large as possible” a square crop fills the whole watch.", ed_reset: "Whole picture", ed_save: "Apply",
-    move_fwd: "move forward", move_back: "move back", cropped: "cropped", crop: "Crop", remove: "Remove",
+    move_fwd: "move forward", move_back: "move back", cropped: "cropped", crop: "Crop",
     small_title: "For a sharp 4× zoom the picture (or crop) should be at least about 1200 pixels.", small: "small", adding: "adding …",
     count: "({n} of max. {max})", over_title: "{n} picture(s) too many",
     over_text: "Only the first {max} go onto the watch (the faded ones at the end do not). Remove pictures or raise the maximum under “Settings” – more pictures make the app larger.",
@@ -598,7 +598,7 @@ const I18N = {
     asp_1: "Quadrat (passt am besten zur runden Uhr)", asp_orig: "wie das Original", asp_free: "frei", ed_fit_all: "(gilt für alle Bilder)",
     ed_help: "Rahmen verschieben, an den Ecken ziehen oder mit dem Mausrad vergrößern/verkleinern. Der gelbe Kreis zeigt, was auf der runden Uhr sichtbar ist.",
     ed_tip: "Tipp: Bei „maximal groß“ füllt ein quadratischer Ausschnitt die ganze Uhr.", ed_reset: "Ganzes Bild", ed_save: "Übernehmen",
-    move_fwd: "nach vorne", move_back: "nach hinten", cropped: "zugeschnitten", crop: "Zuschneiden", remove: "Entfernen",
+    move_fwd: "nach vorne", move_back: "nach hinten", cropped: "zugeschnitten", crop: "Zuschneiden",
     small_title: "Für scharfen 4×-Zoom sollte das Bild (bzw. der Ausschnitt) mindestens ca. 1200 Pixel groß sein.", small: "klein", adding: "wird hinzugefügt …",
     count: "({n} von höchstens {max})", over_title: "{n} Bild(er) zu viel",
     over_text: "Es kommen nur die ersten {max} auf die Uhr (die blassen am Ende nicht). Bilder entfernen oder unter „Einstellungen“ die Höchstzahl erhöhen – mehr Bilder machen die App größer.",
@@ -691,7 +691,7 @@ const I18N = {
     asp_1: "Cuadrado (ideal para el reloj redondo)", asp_orig: "como el original", asp_free: "libre", ed_fit_all: "(se aplica a todas las fotos)",
     ed_help: "Mueve el marco, arrastra las esquinas o usa la rueda del ratón. El círculo amarillo muestra lo que se ve en el reloj redondo.",
     ed_tip: "Consejo: con «lo más grande posible», un recorte cuadrado llena todo el reloj.", ed_reset: "Foto completa", ed_save: "Aplicar",
-    move_fwd: "mover adelante", move_back: "mover atrás", cropped: "recortada", crop: "Recortar", remove: "Quitar",
+    move_fwd: "mover adelante", move_back: "mover atrás", cropped: "recortada", crop: "Recortar",
     small_title: "Para un zoom 4× nítido, la foto (o el recorte) debería tener al menos unos 1200 píxeles.", small: "pequeña", adding: "añadiendo …",
     count: "({n} de máx. {max})", over_title: "{n} foto(s) de más",
     over_text: "Solo las primeras {max} van al reloj (las atenuadas al final no). Quita fotos o sube el máximo en «Ajustes»: más fotos hacen la app más grande.",
@@ -784,7 +784,7 @@ const I18N = {
     asp_1: "Carré (idéal pour la montre ronde)", asp_orig: "comme l'original", asp_free: "libre", ed_fit_all: "(s'applique à toutes les photos)",
     ed_help: "Déplace le cadre, tire les coins ou utilise la molette de la souris. Le cercle jaune montre ce qui est visible sur la montre ronde.",
     ed_tip: "Astuce : avec « la plus grande possible », un recadrage carré remplit toute la montre.", ed_reset: "Photo entière", ed_save: "Appliquer",
-    move_fwd: "avancer", move_back: "reculer", cropped: "recadrée", crop: "Recadrer", remove: "Retirer",
+    move_fwd: "avancer", move_back: "reculer", cropped: "recadrée", crop: "Recadrer",
     small_title: "Pour un zoom 4× net, la photo (ou le recadrage) devrait faire au moins environ 1200 pixels.", small: "petite", adding: "ajout …",
     count: "({n} sur {max} max.)", over_title: "{n} photo(s) en trop",
     over_text: "Seules les {max} premières vont sur la montre (pas celles estompées à la fin). Retire des photos ou augmente le maximum dans « Réglages » – plus de photos rendent l'app plus grande.",
@@ -1449,7 +1449,7 @@ $("fInt").onchange = () => saveFace({ zb_intervall: $("fInt").value });
 let fTextTimer = null;
 $("fText").oninput = () => {
   clearTimeout(fTextTimer);
-  fTextTimer = setTimeout(() => saveFace({ zb_text: $("fText").value.replace(/[;#%"\r\n]/g, "").trim() }), 600);
+  fTextTimer = setTimeout(() => saveFace({ zb_text: $("fText").value.replace(/[;#"\r\n]/g, "").trim() }), 600);
 };
 
 function renderPortable() {

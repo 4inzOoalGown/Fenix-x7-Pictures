@@ -1,28 +1,31 @@
-# Eigene Fotos und alles, was daraus erzeugt wird (privat, nicht ins Repo)
+# Your pictures and everything generated from them (private)
 photos/
-resources/photos/
+archive/
 vorschau/
-source/PhotoData.mc
 bin/
-# Signatur-Schluessel - niemals weitergeben
-developer_key/
-# Uploader
-.uploader/
 backup/
+resources/photos/
+source/PhotoData.mc
+face/resources/photos/
+face/source/FaceData.mc
+
+# Signing key - never share
+developer_key/
+
+# Copy of the Garmin SDK (portable mode) - never commit, Garmin license
+ConnectIQ/
+
+# Program state
+.uploader/
 __pycache__/
 *.pyc
 Thumbs.db
 desktop.ini
 
-# Windows-Programm
+# Windows build
 packaging/icon.ico
 /dist/
 /build/
 /stage/
 /output/
 *.spec
-# Copied Garmin SDK (portable mode) - never commit, Garmin license
-ConnectIQ/
-archive/
-face/resources/photos/
-face/source/FaceData.mc

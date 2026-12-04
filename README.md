@@ -88,7 +88,7 @@ Two-finger zoom is not possible because Garmin watches do not pass multi-finger 
 The program installs the packages Pillow and cryptography and creates the signing key (developer key) by itself on first start.
 `BUILD_APP.bat`, `INSTALL_APP.bat` and `TEST_SIMULATOR.bat` still work without the interface.
 The first build with zoom takes a few minutes; with “up to 2×” or “no zoom” it is much faster.
-A detailed manual in German is in [`README_DE.txt`](README_DE.txt).
+All settings, troubleshooting and technical details: [manual](docs/manual.md).
 
 ## How it works
 
@@ -110,6 +110,7 @@ The watch only loads the visible tiles, so it needs little memory.
 | `source/*.mc` | the app on the watch (Monkey C) |
 | `einstellungen.ini` | settings (the setting names are German for compatibility) |
 | `samples/` | sample pictures |
+| `tests/` | automatic tests (run on GitHub before every build) |
 | `packaging/`, `.github/workflows/windows.yml` | build the Windows program and the installer (GitHub Actions) |
 
 New releases: raise the version in `packaging/VERSION` and push it. GitHub then builds and publishes a new release.
