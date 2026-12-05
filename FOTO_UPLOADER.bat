@@ -31,7 +31,7 @@ echo    3. IMPORTANT: tick "Add python.exe to PATH" in the first window.
 echo    4. Click "Install Now", then start this file again.
 echo.
 echo  Easier: use the Windows program from
-echo  https://github.com/giudicea/fenix-x7-pictures/releases/latest
+echo  https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest
 echo.
 pause
 exit /b 1

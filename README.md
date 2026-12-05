@@ -18,7 +18,7 @@ The pictures get onto the watch with the **Foto-Uploader**:
 
 ## Download and installation (Windows)
 
-1. Under **[Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest)**, download **`Foto-Uploader-Setup.exe`** and open it.
+1. Under **[Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest)**, download **`Foto-Uploader-Setup.exe`** and open it.
 2. If Windows says “Windows protected your PC”: click **More info** and then **Run anyway**. The message appears because the program is not signed with a paid certificate.
 3. Install it. No administrator rights are needed, Python and Java are already included.
 4. Start **Foto-Uploader** from the desktop shortcut. The first time, an assistant guides you through the one-time setup of Garmin's free Connect IQ SDK. It takes about 10 minutes and needs a Garmin account. Garmin does not allow the SDK to be included.
@@ -29,7 +29,7 @@ The program and the texts on the watch are available in **English, German, Spani
 
 ## Portable version (USB stick)
 
-1. Download **`Foto-Uploader-portable.zip`** from the [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) and unzip it onto a USB stick.
+1. Download **`Foto-Uploader-portable.zip`** from the [Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest) and unzip it onto a USB stick.
 2. Start **`Foto-Uploader.exe`** from the stick. Pictures, the archive, settings and the developer key are stored on the stick.
 3. To use it on PCs without the Garmin setup: on a PC where the Garmin SDK is set up, open **Settings → Portable version** and click **Copy Garmin SDK into the program folder** (once, about 300–700 MB). After that the stick works on any Windows PC.
 
@@ -119,8 +119,8 @@ New releases: raise the version in `packaging/VERSION` and push it. GitHub then 
 
 ## Help
 
-- **Questions and help:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – English, Deutsch, Español and Français are welcome.
-- **Something does not work:** [open an issue](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Please add the text from “Show details” in the Foto-Uploader.
+- **Questions and help:** [Discussions](https://github.com/4inzOoalGown/fenix-x7-pictures/discussions) – English, Deutsch, Español and Français are welcome.
+- **Something does not work:** [open an issue](https://github.com/4inzOoalGown/fenix-x7-pictures/issues/new/choose). Please add the text from “Show details” in the Foto-Uploader.
 - Please never post your developer key.
 
 ## Privacy

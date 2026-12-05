@@ -18,7 +18,7 @@ Las fotos llegan al reloj con el **Foto-Uploader**:
 
 ## Descarga e instalación (Windows)
 
-1. En **[Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest)**, descarga **`Foto-Uploader-Setup.exe`** y ábrelo.
+1. En **[Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest)**, descarga **`Foto-Uploader-Setup.exe`** y ábrelo.
 2. Si Windows muestra «Windows protegió su PC»: haz clic en **Más información** y luego en **Ejecutar de todas formas**. El aviso aparece porque el programa no está firmado con un certificado de pago.
 3. Instálalo. No se necesitan permisos de administrador; Python y Java ya están incluidos.
 4. Abre **Foto-Uploader** desde el acceso directo del escritorio. La primera vez, un asistente te guía por la configuración inicial del Connect IQ SDK gratuito de Garmin. Tarda unos 10 minutos y necesita una cuenta de Garmin. Garmin no permite incluir el SDK.
@@ -29,7 +29,7 @@ El programa y los textos del reloj están en **español, inglés, alemán y fran
 
 ## Versión portátil (memoria USB)
 
-1. Descarga **`Foto-Uploader-portable.zip`** en [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) y descomprímelo en una memoria USB.
+1. Descarga **`Foto-Uploader-portable.zip`** en [Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest) y descomprímelo en una memoria USB.
 2. Inicia **`Foto-Uploader.exe`** desde la memoria. Las fotos, el archivo, los ajustes y la clave de desarrollador se guardan en la memoria.
 3. Para usarla en PC sin la configuración de Garmin: en un PC con el Garmin SDK configurado, abre **Ajustes → Versión portátil** y pulsa **Copiar el Garmin SDK a la carpeta del programa** (una vez, unos 300–700 MB). Después la memoria funciona en cualquier PC con Windows.
 
@@ -117,8 +117,8 @@ El reloj solo carga las teselas visibles, así necesita poca memoria.
 
 ## Ayuda
 
-- **Preguntas y ayuda:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – puedes escribir en español.
-- **Algo no funciona:** [abre una incidencia](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Añade el texto de «Mostrar detalles» del Foto-Uploader.
+- **Preguntas y ayuda:** [Discussions](https://github.com/4inzOoalGown/fenix-x7-pictures/discussions) – puedes escribir en español.
+- **Algo no funciona:** [abre una incidencia](https://github.com/4inzOoalGown/fenix-x7-pictures/issues/new/choose). Añade el texto de «Mostrar detalles» del Foto-Uploader.
 - No publiques nunca tu clave de desarrollador.
 
 ## Privacidad

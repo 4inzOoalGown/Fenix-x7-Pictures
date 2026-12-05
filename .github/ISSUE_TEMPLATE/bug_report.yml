@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! For questions please use the [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) instead.
+        Thanks for reporting! For questions please use the [Discussions](https://github.com/4inzOoalGown/fenix-x7-pictures/discussions) instead.
         This project is no longer actively developed, so a fix cannot be promised.
         Please do **not** upload your developer key or private photos.
   - type: textarea

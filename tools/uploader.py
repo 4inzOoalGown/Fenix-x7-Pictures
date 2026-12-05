@@ -55,8 +55,8 @@ HTML_FILE = TOOLS / "uploader.html"
 
 DEFAULT_PORT = 8765
 OPEN_URLS = ("https://developer.garmin.com/connect-iq/sdk/",
-             "https://github.com/giudicea/fenix-x7-pictures",
-             "https://github.com/giudicea/fenix-x7-pictures/discussions")
+             "https://github.com/4inzOoalGown/fenix-x7-pictures",
+             "https://github.com/4inzOoalGown/fenix-x7-pictures/discussions")
 MAX_UPLOAD = 200 * 1024 * 1024
 DIRECT_EXT = (".png", ".jpg", ".jpeg")
 CONVERT_EXT = (".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".heif")

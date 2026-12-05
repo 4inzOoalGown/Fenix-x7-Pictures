@@ -18,7 +18,7 @@ Die Bilder kommen mit dem **Foto-Uploader** auf die Uhr:
 
 ## Download und Installation (Windows)
 
-1. Unter **[Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest)** die Datei **`Foto-Uploader-Setup.exe`** herunterladen und öffnen.
+1. Unter **[Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest)** die Datei **`Foto-Uploader-Setup.exe`** herunterladen und öffnen.
 2. Meldet Windows „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen** und dann auf **Trotzdem ausführen** klicken. Die Meldung kommt, weil das Programm nicht kostenpflichtig signiert ist.
 3. Installieren. Administratorrechte sind nicht nötig, Python und Java sind schon enthalten.
 4. **Foto-Uploader** über das Desktop-Symbol starten. Beim ersten Mal führt ein Assistent durch die einmalige Einrichtung des kostenlosen Garmin Connect IQ SDK. Das dauert etwa 10 Minuten und braucht ein Garmin-Konto. Garmin erlaubt nicht, das SDK mitzuliefern.
@@ -29,7 +29,7 @@ Das Programm und die Texte auf der Uhr gibt es auf **Deutsch, Englisch, Spanisch
 
 ## Portable Version (USB-Stick)
 
-1. **`Foto-Uploader-portable.zip`** unter [Releases](https://github.com/giudicea/fenix-x7-pictures/releases/latest) herunterladen und auf einen USB-Stick entpacken.
+1. **`Foto-Uploader-portable.zip`** unter [Releases](https://github.com/4inzOoalGown/fenix-x7-pictures/releases/latest) herunterladen und auf einen USB-Stick entpacken.
 2. **`Foto-Uploader.exe`** vom Stick starten. Bilder, Archiv, Einstellungen und der Developer Key werden auf dem Stick gespeichert.
 3. Damit es auch an PCs ohne Garmin-Einrichtung funktioniert: an einem PC mit eingerichtetem Garmin SDK **Einstellungen → Portable Version** öffnen und **Garmin SDK in den Programmordner kopieren** klicken (einmalig, ca. 300–700 MB). Danach läuft der Stick an jedem Windows-PC.
 
@@ -119,8 +119,8 @@ Neue Version veröffentlichen: in `packaging/VERSION` eine höhere Nummer eintra
 
 ## Hilfe
 
-- **Fragen und Hilfe:** [Discussions](https://github.com/giudicea/fenix-x7-pictures/discussions) – gerne auf Deutsch.
-- **Etwas funktioniert nicht:** [Fehler melden](https://github.com/giudicea/fenix-x7-pictures/issues/new/choose). Bitte den Text aus „Details anzeigen“ im Foto-Uploader mitschicken.
+- **Fragen und Hilfe:** [Discussions](https://github.com/4inzOoalGown/fenix-x7-pictures/discussions) – gerne auf Deutsch.
+- **Etwas funktioniert nicht:** [Fehler melden](https://github.com/4inzOoalGown/fenix-x7-pictures/issues/new/choose). Bitte den Text aus „Details anzeigen“ im Foto-Uploader mitschicken.
 - Den Developer Key bitte niemals posten.
 
 ## Datenschutz

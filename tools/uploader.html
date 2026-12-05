@@ -1506,8 +1506,8 @@ async function poll() {
   pollTimer = setTimeout(poll, busy() || (status.portable && status.portable.state === "copying") ? 800 : 2000);
 }
 
-$("helpLink").onclick = () => post("/api/openurl", { url: "https://github.com/giudicea/fenix-x7-pictures/discussions" })
-  .catch(() => window.open("https://github.com/giudicea/fenix-x7-pictures/discussions", "_blank"));
+$("helpLink").onclick = () => post("/api/openurl", { url: "https://github.com/4inzOoalGown/fenix-x7-pictures/discussions" })
+  .catch(() => window.open("https://github.com/4inzOoalGown/fenix-x7-pictures/discussions", "_blank"));
 
 $("langSel").onchange = async () => {
   LANG = $("langSel").value;
